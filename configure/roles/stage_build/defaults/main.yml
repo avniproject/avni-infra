@@ -1,0 +1,11 @@
+---
+# Put a build on the server before anything is stopped (task 74 follow-up).
+# With <PREFIX>_URL and <PREFIX>_SHA256 set (CircleCI deploys, configure/scripts/ci-pull-env.sh), the
+# server downloads the build and checks it; without them, the build is pushed from the deploy machine as
+# before. Either way it lands in a root-only directory named by its sha256, and the caller swaps it in.
+sb_local_dir: ""
+sb_file: ""
+sb_url: ""
+sb_sha: ""
+sb_env: "APPLICATION_ZIP"
+sb_root: "/var/tmp/avni-deploy"

@@ -1,0 +1,67 @@
+---
+- name: "Build source: {{ sb_env }}_URL and {{ sb_env }}_SHA256 together, or neither"
+  ansible.builtin.fail:
+    msg: "Set both {{ sb_env }}_URL and {{ sb_env }}_SHA256, or neither (a download without a checksum is refused)"
+  when: (sb_url | length > 0) != (sb_sha | length > 0)
+
+- name: Checksum of the build on the deploy machine (push path)
+  ansible.builtin.stat:
+    path: "{{ sb_local_dir }}/{{ sb_file }}"
+    checksum_algorithm: sha256
+    get_checksum: true
+  delegate_to: localhost
+  become: false
+  register: sb_local
+  when: sb_url | length == 0
+
+- name: Staging directory for this build
+  ansible.builtin.set_fact:
+    # One directory per run, so two deploys to one host never remove each other's build.
+    sb_dir: "{{ sb_root }}/{{ sb_sha if (sb_url | length > 0) else sb_local.stat.checksum }}-{{ lookup('pipe', 'date +%s%N') }}"
+
+- name: Clear staging left by runs older than a day
+  ansible.builtin.shell: "find {{ sb_root }} -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf {} + 2>/dev/null || true"
+  become: true
+  changed_when: false
+
+- name: Root-only staging directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+  loop:
+    - "{{ sb_root }}"
+    - "{{ sb_dir }}"
+
+- name: Download the build from CircleCI and check its sha256
+  ansible.builtin.get_url:
+    url: "{{ sb_url }}"
+    dest: "{{ sb_dir }}/{{ sb_file }}"
+    checksum: "sha256:{{ sb_sha }}"
+    timeout: 120
+    mode: "0600"
+  become: true
+  register: sb_get
+  until: sb_get is succeeded
+  retries: 3
+  delay: 5
+  when: sb_url | length > 0
+
+- name: Push the build from the deploy machine (no download link set)
+  ansible.builtin.copy:
+    src: "{{ sb_local_dir }}/{{ sb_file }}"
+    dest: "{{ sb_dir }}/{{ sb_file }}"
+    mode: "0600"
+  become: true
+  when: sb_url | length == 0
+
+- name: How the build arrived
+  ansible.builtin.debug:
+    msg: "{{ 'downloaded ' ~ sb_file ~ ' from CircleCI, sha256 checked' if (sb_url | length > 0) else 'pushed ' ~ sb_file ~ ' from the deploy machine (no ' ~ sb_env ~ '_URL)' }}"
+
+- name: Path of the staged build
+  ansible.builtin.set_fact:
+    sb_staged: "{{ sb_dir }}/{{ sb_file }}"

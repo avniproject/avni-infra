@@ -14,6 +14,18 @@
     - skip_jar_deployment is not defined or not skip_jar_deployment
     - not st.stat.exists
 
+# The jar reaches the server before the stop, so the stop-to-start window does not include the transfer.
+- name: Stage the jar on the server
+  ansible.builtin.include_role:
+    name: stage_build
+  vars:
+    sb_local_dir: "{{ application_zip_path }}"
+    sb_file: "{{ application_zip_file_name }}"
+    sb_url: "{{ lookup('env', 'APPLICATION_ZIP_URL') }}"
+    sb_sha: "{{ lookup('env', 'APPLICATION_ZIP_SHA256') }}"
+    sb_env: "APPLICATION_ZIP"
+  when: skip_jar_deployment is not defined or not skip_jar_deployment
+
 - name: Ensure server stopped
   service:
     name: "{{application_name}}_appserver.service"
@@ -21,10 +33,10 @@
     state: stopped
   when: skip_jar_deployment is not defined or not skip_jar_deployment
 
-- name: Copy appserver jar file
+- name: Put the staged jar in place
   copy:
-    remote_src: no
-    src: "{{application_zip_path}}/{{application_zip_file_name}}"
+    remote_src: yes
+    src: "{{ sb_staged }}"
     dest: "{{ application_dir }}/{{application_jar_name}}"
     owner: "{{ application_user }}"
     group: "{{ application_group }}"
@@ -36,4 +48,10 @@
     name: "{{application_name}}_appserver.service"
     enabled: true
     state: started
+  when: skip_jar_deployment is not defined or not skip_jar_deployment
+
+- name: Remove the staged jar
+  ansible.builtin.include_role:
+    name: stage_build
+    tasks_from: cleanup
   when: skip_jar_deployment is not defined or not skip_jar_deployment

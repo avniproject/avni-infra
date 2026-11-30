@@ -1,0 +1,54 @@
+---
+# Proves roles/stage_build without touching any service (task 74 follow-up). Run from configure/:
+#   SB_URL=<artifact url> SB_SHA=<sha256> SB_PUSH_DIR=<dir with a small file> \
+#     ansible-playbook -i inventory/staging test_stage_build.yml -l <one host>
+# 1. download with the right checksum stages the file, root-only;  2. a wrong checksum fails;
+# 3. no URL pushes the local file;  4. a URL without a checksum is refused;  5. cleanup removes the run's dir.
+- name: stage_build test
+  hosts: avniservers
+  become: yes
+  gather_facts: no
+  tasks:
+    - name: 1. download, right checksum
+      include_role: {name: stage_build}
+      vars: {sb_local_dir: "/nonexistent", sb_file: "build.bin", sb_url: "{{ lookup('env','SB_URL') }}", sb_sha: "{{ lookup('env','SB_SHA') }}"}
+    - name: 1. staged file is the right one and root-only
+      stat: {path: "{{ sb_staged }}", checksum_algorithm: sha256}
+      register: s1
+    - assert:
+        that: [s1.stat.exists, "s1.stat.checksum == lookup('env','SB_SHA')", "s1.stat.pw_name == 'root'", "s1.stat.mode == '0600'"]
+    - stat: {path: "{{ sb_dir }}"}
+      register: d1
+    - assert: {that: ["d1.stat.mode == '0700'", "d1.stat.pw_name == 'root'"]}
+    - include_role: {name: stage_build, tasks_from: cleanup}
+    - stat: {path: "{{ sb_dir }}"}
+      register: c1
+    - assert: {that: [not c1.stat.exists]}
+
+    - name: 2. wrong checksum fails
+      block:
+        - include_role: {name: stage_build}
+          vars: {sb_local_dir: "/nonexistent", sb_file: "build.bin", sb_url: "{{ lookup('env','SB_URL') }}", sb_sha: "0000000000000000000000000000000000000000000000000000000000000000"}
+        - fail: {msg: "a wrong checksum was accepted"}
+      rescue:
+        - assert: {that: ["'checksum' in (ansible_failed_result.msg | default('') | lower) or ansible_failed_result.failed"]}
+          when: ansible_failed_result.msg is defined and 'wrong checksum was accepted' not in ansible_failed_result.msg
+        - fail: {msg: "a wrong checksum was accepted"}
+          when: ansible_failed_result.msg is defined and 'wrong checksum was accepted' in ansible_failed_result.msg
+        - include_role: {name: stage_build, tasks_from: cleanup}
+
+    - name: 3. no URL pushes the local file
+      include_role: {name: stage_build}
+      vars: {sb_local_dir: "{{ lookup('env','SB_PUSH_DIR') }}", sb_file: "small.bin", sb_url: "", sb_sha: ""}
+    - stat: {path: "{{ sb_staged }}"}
+      register: s3
+    - assert: {that: [s3.stat.exists]}
+    - include_role: {name: stage_build, tasks_from: cleanup}
+
+    - name: 4. URL without checksum is refused
+      block:
+        - include_role: {name: stage_build}
+          vars: {sb_local_dir: "/nonexistent", sb_file: "build.bin", sb_url: "{{ lookup('env','SB_URL') }}", sb_sha: ""}
+        - fail: {msg: "a URL without a checksum was accepted"}
+      rescue:
+        - assert: {that: ["'or neither' in ansible_failed_result.msg"]}

@@ -11,29 +11,53 @@
     msg: "Deployable not present at {{webapp_zip_path}}/{{webapp_zip_file_name}}"
   when: not st.stat.exists
 
-- name: Clean deploy directory
-  command: "sudo rm -rf /var/www/{{application_name}}"
+# The archive is staged and unpacked beside the live directory first; the swap is two renames, and
+# the previous version stays at <dir>.old for a manual roll back.
+- name: Stage the web build on the server
+  import_role:
+    name: stage_build
+  vars:
+    sb_local_dir: "{{ webapp_zip_path }}"
+    sb_file: "{{ webapp_zip_file_name }}"
+    sb_url: "{{ lookup('env', 'WEBAPP_ZIP_URL') }}"
+    sb_sha: "{{ lookup('env', 'WEBAPP_ZIP_SHA256') }}"
+    sb_env: "WEBAPP_ZIP"
+  tags: [deploy-app, deploy-app-only]
 
-- name: Delete deploy directory
+- name: Fresh directory for the new version
   file:
-    path: "/var/www/{{application_name}}"
+    path: "/var/www/{{application_name}}.new"
     state: absent
-  tags: deploy-app-only
+  tags: [deploy-app, deploy-app-only]
 
-- name: Ensure deploy directory exists
+- name: Create the new version's directory
   file:
-    path: "/var/www/{{application_name}}"
+    path: "/var/www/{{application_name}}.new"
     owner: "www-data"
     group: "www-data"
     state: directory
     mode: '755'
-  tags: deploy-app
+  tags: [deploy-app, deploy-app-only]
 
-- name: Extract web application
+- name: Extract web application beside the live one
   unarchive:
-    remote_src: no
-    src: "{{webapp_zip_path}}/{{webapp_zip_file_name}}"
-    dest: "/var/www/{{application_name}}"
+    remote_src: yes
+    src: "{{ sb_staged }}"
+    dest: "/var/www/{{application_name}}.new"
     owner: "www-data"
     group: "www-data"
-  tags: deploy-app-only
+  tags: [deploy-app, deploy-app-only]
+
+- name: Swap the new version in, keeping the previous one as .old
+  shell: |
+    set -e
+    rm -rf "/var/www/{{application_name}}.old"
+    if [ -d "/var/www/{{application_name}}" ]; then mv "/var/www/{{application_name}}" "/var/www/{{application_name}}.old"; fi
+    mv "/var/www/{{application_name}}.new" "/var/www/{{application_name}}"
+  tags: [deploy-app, deploy-app-only]
+
+- name: Remove the staged web build
+  import_role:
+    name: stage_build
+    tasks_from: cleanup
+  tags: [deploy-app, deploy-app-only]

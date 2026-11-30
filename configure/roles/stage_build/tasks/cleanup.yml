@@ -1,0 +1,7 @@
+---
+- name: Remove this run's staged build
+  ansible.builtin.file:
+    path: "{{ sb_dir }}"
+    state: absent
+  become: true
+  when: sb_dir is defined

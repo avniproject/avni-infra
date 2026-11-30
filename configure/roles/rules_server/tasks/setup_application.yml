@@ -10,28 +10,52 @@
     msg: "Deployable not present at {{application_zip_path}}/{{application_zip_file_name}}"
   when: not st.stat.exists
 
-- name: Ensure server stopped
-  become_user: "{{ application_user }}"
-  become: yes
-  command: bash -ilc "{{ pm2_path }} stop {{ application_name }} || :"
+# The archive is staged and unpacked beside the live directory while the old version runs; only the
+# stop, two renames and the start happen in between. The previous version stays at <dir>.old.
+- name: Stage the rules-server build on the server
+  ansible.builtin.include_role:
+    name: stage_build
+  vars:
+    sb_local_dir: "{{ application_zip_path }}"
+    sb_file: "{{ application_zip_file_name }}"
+    sb_url: "{{ lookup('env', 'APPLICATION_ZIP_URL') }}"
+    sb_sha: "{{ lookup('env', 'APPLICATION_ZIP_SHA256') }}"
+    sb_env: "APPLICATION_ZIP"
 
-- name: Delete application directory recursively
+- name: Fresh directory for the new version
   file:
-    path: "{{application_dir}}"
+    path: "{{ application_dir }}.new"
     state: absent
 
-- name: Ensure application directory exists
+- name: Create the new version's directory
   file:
-    path: "{{application_dir}}"
+    path: "{{ application_dir }}.new"
     owner: "{{ application_user }}"
     group: "{{ application_group }}"
     state: directory
     mode: '755'
 
-- name: Extract application
+- name: Extract application beside the live one
   unarchive:
-    remote_src: no
-    src: "{{application_zip_path}}/{{application_zip_file_name}}"
-    dest: "{{ application_dir }}"
+    remote_src: yes
+    src: "{{ sb_staged }}"
+    dest: "{{ application_dir }}.new"
     owner: "{{ application_user }}"
     group: "{{ application_group }}"
+
+- name: Ensure server stopped
+  become_user: "{{ application_user }}"
+  become: yes
+  command: bash -ilc "{{ pm2_path }} stop {{ application_name }} || :"
+
+- name: Swap the new version in, keeping the previous one as .old
+  shell: |
+    set -e
+    rm -rf "{{ application_dir }}.old"
+    if [ -d "{{ application_dir }}" ]; then mv "{{ application_dir }}" "{{ application_dir }}.old"; fi
+    mv "{{ application_dir }}.new" "{{ application_dir }}"
+
+- name: Remove the staged rules-server build
+  ansible.builtin.include_role:
+    name: stage_build
+    tasks_from: cleanup
