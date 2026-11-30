@@ -13,7 +13,11 @@ why() { echo "ci-pull-env: $* — falling back to pushing the build" >&2; exit 0
 [ -f "$file" ] || why "local build $file not found"
 command -v jq >/dev/null 2>&1 || why "jq not installed"
 num=""
-[ -f "$(dirname "$file")/build_job_number" ] && num=$(cat "$(dirname "$file")/build_job_number")
+# The build job writes its own number into the workspace: build_job_number (avni-server), build_version
+# (avni-webapp, rules-server, which already wrote it for the app's version).
+for f in build_job_number build_version; do
+  [ -z "$num" ] && [ -f "$(dirname "$file")/$f" ] && num=$(tr -dc 0-9 < "$(dirname "$file")/$f")
+done
 if [ -z "$num" ]; then
   [ -n "${CIRCLE_WORKFLOW_ID:-}" ] || why "no CIRCLE_WORKFLOW_ID"
   num=$(curl -fsS --max-time 30 "$api/workflow/$CIRCLE_WORKFLOW_ID/job" | jq -r --arg j "$job" '[.items[] | select(.name==$j) | .job_number][0] // empty') || why "workflow job list not readable"
