@@ -8,6 +8,9 @@
   become: yes
   become_user: "{{ application_user }}"
 
+# Download or push, check and unpack the new build beside the live one before pm2 is stopped.
+- import_tasks: prepare_application.yml
+
 - import_tasks: setup_pm2.yml
   vars:
     startup_type: systemd
