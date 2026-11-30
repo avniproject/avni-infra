@@ -29,6 +29,10 @@ sso_account_id = 118388513628
 sso_role_name = $2
 region = ap-south-1"
 done
+# RWB runs in ATECF's AWS account. Admins switch in from the admin sign-in; the switch lasts an hour and renews by itself.
+add_block "profile avni-rwb" "role_arn = arn:aws:iam::730335671779:role/allow-sts-assume-role-samanvay-aws
+source_profile = avni-admin
+region = ap-south-1"
 
 # 2. A laptop key used only for this. It is pushed to a server for 60 seconds on each connection; nothing is stored there.
 [ -f "$HOME/.ssh/avni-ssm" ] || { [ -n "$CHECK" ] && say "would create ~/.ssh/avni-ssm" || { mkdir -p "$HOME/.ssh"; ssh-keygen -q -t ed25519 -N '' -C "avni-ssm $(whoami)" -f "$HOME/.ssh/avni-ssm"; say "created ~/.ssh/avni-ssm"; }; }
