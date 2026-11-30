@@ -11,8 +11,3 @@
     rm -rf "{{ application_dir }}.old"
     if [ -d "{{ application_dir }}" ]; then mv "{{ application_dir }}" "{{ application_dir }}.old"; fi
     mv "{{ application_dir }}.new" "{{ application_dir }}"
-
-- name: Remove the staged rules-server build
-  ansible.builtin.include_role:
-    name: stage_build
-    tasks_from: cleanup

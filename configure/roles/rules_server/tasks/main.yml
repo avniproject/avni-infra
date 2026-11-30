@@ -22,3 +22,9 @@
 - import_tasks: deploy_application.yml
   become_user: "{{ application_user }}"
   become: yes
+
+# After pm2 has started the new version, so a failed cleanup never leaves rules-server down.
+- name: Remove the staged rules-server build
+  ansible.builtin.include_role:
+    name: stage_build
+    tasks_from: cleanup

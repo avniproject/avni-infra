@@ -19,9 +19,10 @@
     # One directory per run, so two deploys to one host never remove each other's build.
     sb_dir: "{{ sb_root }}/{{ sb_sha if (sb_url | length > 0) else sb_local.stat.checksum }}-{{ lookup('pipe', 'date +%s%N') }}"
 
-- name: Clear staging left by runs older than a day
-  ansible.builtin.shell: "find {{ sb_root }} -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf {} + 2>/dev/null || true"
+- name: Clear staging left by failed runs (older than two hours)
+  ansible.builtin.shell: "find {{ sb_root }} -mindepth 1 -maxdepth 1 -mmin +120 -exec rm -rf {} + 2>/dev/null || true"
   become: true
+  become_user: root
   changed_when: false
 
 - name: Root-only staging directories
@@ -32,6 +33,7 @@
     group: root
     mode: "0700"
   become: true
+  become_user: root
   loop:
     - "{{ sb_root }}"
     - "{{ sb_dir }}"
@@ -44,6 +46,7 @@
     timeout: 120
     mode: "0600"
   become: true
+  become_user: root
   register: sb_get
   until: sb_get is succeeded
   retries: 3
@@ -56,6 +59,7 @@
     dest: "{{ sb_dir }}/{{ sb_file }}"
     mode: "0600"
   become: true
+  become_user: root
   when: sb_url | length == 0
 
 - name: How the build arrived

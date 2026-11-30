@@ -8,4 +8,6 @@ sb_file: ""
 sb_url: ""
 sb_sha: ""
 sb_env: "APPLICATION_ZIP"
-sb_root: "/var/tmp/avni-deploy"
+# Under /var/lib, which only root can write: a world-writable parent would let a local user plant a link
+# that root then chowns (review, 30 Nov).
+sb_root: "/var/lib/avni-deploy"

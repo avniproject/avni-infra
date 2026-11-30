@@ -19,8 +19,9 @@ if [ -z "$num" ]; then
   num=$(curl -fsS --max-time 30 "$api/workflow/$CIRCLE_WORKFLOW_ID/job" | jq -r --arg j "$job" '[.items[] | select(.name==$j) | .job_number][0] // empty') || why "workflow job list not readable"
 fi
 [ -n "$num" ] || why "no '$job' job in this workflow"
-url="" token=""
+url="" token="" pages=0
 while :; do
+  pages=$((pages+1)); [ $pages -le 10 ] || why "more than 10 artifact pages for job $num"
   page=$(curl -fsS --max-time 30 "$api/project/gh/avniproject/$repo/$num/artifacts${token:+?page-token=$token}") || why "artifact list for job $num not readable"
   url=$(echo "$page" | jq -r --arg n "$name" '[.items[] | select((.path | split("/") | last) == $n) | .url][0] // empty')
   token=$(echo "$page" | jq -r '.next_page_token // empty')
@@ -28,5 +29,6 @@ while :; do
 done
 [ -n "$url" ] || why "job $num stored no artifact named $name"
 sha=$(sha256sum "$file" | cut -d' ' -f1)
+[ ${#sha} -eq 64 ] || why "sha256 of $file not computed"
 echo "ci-pull-env: servers will download $name from build job $num" >&2
 printf 'export %s_URL=%q\nexport %s_SHA256=%s\n' "$prefix" "$url" "$prefix" "$sha"

@@ -4,4 +4,5 @@
     path: "{{ sb_dir }}"
     state: absent
   become: true
+  become_user: root
   when: sb_dir is defined
