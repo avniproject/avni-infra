@@ -1,7 +1,7 @@
 ---
 
   metabase_container_name: metabase
-  metabase_container_image: metabase/metabase:v0.64.4
+  metabase_container_image: metabase/metabase:v0.64.9
   # X-rays stay off (MB_ENABLE_XRAYS / MB_SHOW_HOMEPAGE_XRAYS in metabase.docker.env.template.j2). From v0.64 the
   # homepage x-ray suggestion query joins every field of every connected database to metabase_field_user_settings
   # on each homepage load; on 2026-11-24 it held proddb02 (Metabase's own database) at 99% CPU and logins timed out.
