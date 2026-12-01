@@ -42,8 +42,12 @@ lam = boto3.client("lambda")
 cw = boto3.client("cloudwatch")
 s3 = boto3.client("s3")
 
+# Browser requests only: the Android app (okhttp) and integrations (e.g. Apache-HttpClient) call
+# some of the same endpoints; on 30 Nov 2026 they were 12% of /media/signedUrl requests.
 BASE = f'''fields httpRequest.uri as uri, httpRequest.httpMethod as method
-| filter httpSourceId like /{LB_MATCH}/ and action = "ALLOW"'''
+| filter httpSourceId like /{LB_MATCH}/ and action = "ALLOW"
+| parse @message /(?i)"name":"user-agent","value":"(?<ua>[^"]*)"/
+| filter ua like /Mozilla/'''
 
 # Web saves: fetchJson path, carries user-name. Only the suffix is parsed.
 WEB_SAVES = BASE + '''
@@ -263,6 +267,10 @@ def handler(event, context):
     web_saves = sum(v for (s, f, m), v in counts.items() if f == "Data entry app against the phone")
     if not have_log:
         return {"day": payload["day"], "log_available": False, **result}
+    if event.get("day"):
+        # Backfills and re-runs name a day; only the scheduled nightly run (no day) feeds the
+        # alarms, which read the metric by when it was published, not by the day it describes.
+        return {"day": payload["day"], "web_saves": web_saves, "no_identity": dict(no_identity), **result}
     cw.put_metric_data(Namespace=METRIC_NS, MetricData=[
         {"MetricName": "WebSaves", "Value": web_saves, "Unit": "Count"},
         {"MetricName": "UnmatchedPercent", "Value": (100.0 * unmatched / total) if total else 0.0, "Unit": "Percent"},
