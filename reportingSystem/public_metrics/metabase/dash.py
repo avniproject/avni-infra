@@ -78,8 +78,8 @@ def dashboard(name, desc, params, cards):
                                                          "text": maps}})
             continue
         viz = {}
-        if isinstance(maps, tuple):  # (mappings, click behaviour)
-            maps, viz = maps[0], {"click_behavior": maps[1]}
+        if isinstance(maps, tuple):  # (mappings, click behaviour on the key column of a table)
+            maps, viz = maps[0], {"column_settings": {'["name","Feature · Measure"]': {"click_behavior": maps[1]}}}
         dashcards.append({"id": -(i + 1), "card_id": C[card], "row": row, "col": col, "size_x": sx, "size_y": sy,
                           "parameter_mappings": maps, "visualization_settings": viz})
     call("PUT", f"/dashboard/{did}", {"parameters": params, "dashcards": dashcards, "description": desc})
@@ -97,12 +97,12 @@ D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up and used, who leans on the web, and a drill-down into any one measure. avni-product-ops#331.",
     [sm, sme, st_],
     [text(0, 0, 24, 27, SOURCES),
-     text(27, 0, 24, 3, "### Over the last *n* Months\n- The current month is left out because it is not finished\n- To drill into one of the measures listed below, choose it in the *Feature · Measure* filter at the top; the drill-down section further down follows it"),
+     text(27, 0, 24, 3, "### Over the last *n* Months\n- The current month is left out because it is not finished\n- Click a row in *Features used* (its *Feature · Measure* value) to drill into that measure below; or choose it in the *Feature · Measure* filter at the top"),
      ("used_summary", 30, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
      ("setup_summary", 30, 12, 12, 10, []),
      text(59, 0, 24, 4, "### Web against phone\n- Organisations ranked by the share of subjects, enrolments and visits saved from the data entry app\n- *Saved on the web*: firewall log, `/web` save endpoints, from 5 Sep 2026\n- *Sent from phones*: `public.sync_telemetry`\n- Both count edits as well as new records"),
      ("dea_vs_phone", 63, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
-     text(40, 0, 24, 3, "### Drill down: one measure over the months\n- Uses the *Feature · Measure* filter at the top\n- *How many* sets how many organisations get their own line"),
+     text(40, 0, 24, 3, "### Drill down: one measure over the months\n- Follows the *Feature · Measure* filter at the top, or a click in *Features used*\n- *How many* sets how many organisations get their own line"),
      ("trend_measure", 43, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
      ("trend_orgs", 43, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
      ("trend_orgs_table", 52, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
