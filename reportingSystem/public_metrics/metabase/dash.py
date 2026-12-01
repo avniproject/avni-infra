@@ -31,7 +31,14 @@ SOURCES = """## Where these numbers come from
   - **`v_feature_activity_monthly`**, a plain view counting activity tables live: comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures. Always current, last 24 months.
   - **`usage_daily`**, a table filled **once a night at 03:00 IST** by the job `avni-usage-metrics-logs` / `avni-usage-metrics-db`: web saves, images opened on the web and web voids from the web firewall log; records sent from phones from sync records; checklist items; media files from a daily S3 inventory.
 - **`v_feature_setup`** is a plain view of what each organisation has switched on or configured, always current.
-- **History:** web saves, images opened and voids from **5 Sep 2026** (the firewall log starts there); phone and checklist counts and files added from **Dec 2024**; files stored from **28 Nov 2026**; other features 24 months back.
+- **How far back each measure goes, and why:**
+  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log, which holds data from that date.
+  - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: phone sync records. Start date chosen for the backfill; the records go further back.
+  - *Checklist items completed*: from **1 Dec 2024**. Source: checklist items table, counted one day at a time by the nightly job. Same backfill choice.
+  - *Files added*: from **1 Dec 2024**. Source: upload dates in the daily S3 inventory. Files deleted since are not counted.
+  - *Files stored*: from **28 Nov 2026**. Source: the daily S3 inventory, a snapshot of each day. Earlier totals cannot be rebuilt.
+  - Comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures: the **last 24 months**, rolling. Source: their own tables, counted live.
+  - Set-up features: **current state only**, no history.
 - Code: avni-infra `reportingSystem/public_metrics/` and `provision/usage-metrics/`. Design: avni-product-ops `analysis/feature-usage-dashboard/`."""
 
 
@@ -60,11 +67,11 @@ def dashboard(name, desc, params, cards):
 D = {}
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up, which they used last month, and who leans on the web. avni-product-ops#331.",
-    [], [text(0, 0, 24, 7, SOURCES),
-         text(7, 0, 24, 2, "### Last full month: who used what, and what is set up"),
-         ("used_summary", 9, 0, 12, 10, []), ("setup_summary", 9, 12, 12, 10, []),
-         text(19, 0, 24, 2, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. Web data starts 5 Sep 2026."),
-         ("dea_vs_phone", 21, 0, 24, 9, [])])
+    [], [text(0, 0, 24, 10, SOURCES),
+         text(10, 0, 24, 2, "### Last full month: who used what, and what is set up"),
+         ("used_summary", 12, 0, 12, 10, []), ("setup_summary", 12, 12, 12, 10, []),
+         text(22, 0, 24, 2, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. Web data starts 5 Sep 2026."),
+         ("dea_vs_phone", 24, 0, 24, 9, [])])
 
 pf = param("feature", "Feature", values=features_used, default="Comments")
 pm = param("measure", "Measure", values=measures, default="Comments written")
