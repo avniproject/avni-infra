@@ -65,7 +65,7 @@ from x join public_metrics.v_live_orgs o using (organisation_id)
 where coalesce(web, 0) > 0
 order by 4 desc, 2 desc""", [MONTHS], desc="Subjects, enrolments and visits saved from the web against those sent from phones, over the last Months full months. Web data starts 5 Sep 2026.")
 
-C["top_used"] = card("Most active organisations", """
+C["top_used"] = card("Most active organisations: transactional data", """
 select o.organisation_name as "Organisation",
        case when max(u.measure) = 'Files stored' then max(u.value) else sum(u.value) end as "Total"
 from public_metrics.v_usage_monthly u join public_metrics.v_live_orgs o using (organisation_id)
