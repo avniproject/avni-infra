@@ -19,6 +19,8 @@ import pg8000.native
 LIVE_ORGS = "select organisation_id, suffix, media_directory from public_metrics.v_live_orgs"
 DUPLICATES = "select suffix from public_metrics.v_duplicate_suffixes"
 ALL_SUFFIXES = "select suffix from public_metrics.v_all_org_suffixes"
+# suffix -> organisation where most of its users are (an org's suffix can change after users exist)
+SUFFIX_ORG = "select suffix, organisation_id from public_metrics.v_suffix_org"
 FOR_DAY_VIEWS = ("public_metrics.v_phone_pushes_for_day", "public_metrics.v_checklist_items_for_day")
 
 
@@ -38,14 +40,16 @@ def handler(event, context):
     con = connect()
     try:
         duplicates = {r[0].lower() for r in con.run(DUPLICATES) if r[0]}
-        orgs, folders = {}, {}
+        orgs, folders, live = {}, {}, set()
         for org_id, suffix, media_directory in con.run(LIVE_ORGS):
-            if suffix and suffix.lower() not in duplicates:
-                orgs[suffix.lower()] = org_id
+            live.add(org_id)
             if media_directory:
                 folders[media_directory] = org_id
+        for suffix, org_id in con.run(SUFFIX_ORG):
+            if suffix and org_id in live:
+                orgs[suffix.lower()] = org_id
 
-        known = {r[0] for r in con.run(ALL_SUFFIXES)}
+        known = {r[0] for r in con.run(ALL_SUFFIXES)} | {r[0] for r in con.run(SUFFIX_ORG) if r[0]}
         rows = Counter()
         unmatched = Counter()
         not_live = 0
@@ -60,7 +64,7 @@ def handler(event, context):
                 continue
             org_id = orgs.get(c["suffix"].lower())
             if org_id is None:
-                if c["suffix"].lower() in known and c["suffix"].lower() not in duplicates:
+                if c["suffix"].lower() in known:
                     not_live += int(c["value"])  # UAT, trial, demo organisations: expected
                 else:
                     unmatched[c["suffix"].lower()] += int(c["value"])

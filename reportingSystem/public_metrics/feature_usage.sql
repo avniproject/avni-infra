@@ -355,3 +355,30 @@ select d.organisation_id, d.feature, d.measure, date_trunc('month', d.day)::date
 from public_metrics.usage_daily d
          join public_metrics.v_live_orgs o on o.organisation_id = d.organisation_id
 group by 1, 2, 3, 4;
+
+-- 11. Added 1 Dec 2026: username suffix -> organisation, from where the users actually are.
+--     An organisation's username_suffix can change after users are created, so the suffix on a
+--     username is not always the organisation's current one: on 1 Dec 2026, 200 of 13,773 users
+--     in live organisations carried another suffix (175 matching no organisation, 25 matching a
+--     different one). Each suffix maps to the organisation holding most of its users; a tie is
+--     dropped. Organisations with no users yet fall back to their own effective suffix.
+--     Returns suffix and organisation id only, never a username.
+create or replace view public_metrics.v_suffix_org as
+with s as (select lower(split_part(username, '@', 2)) as suffix, organisation_id, count(*) as n
+           from users
+           where not is_voided and username like '%@%'
+           group by 1, 2),
+     r as (select suffix, organisation_id, rank() over (partition by suffix order by n desc) as rk
+           from s),
+     top as (select suffix, min(organisation_id) as organisation_id, count(*) as tied
+             from r where rk = 1 group by suffix)
+select suffix, organisation_id
+from top
+where tied = 1
+union all
+select lower(coalesce(o.username_suffix, o.db_user)), o.id
+from organisation o
+where not o.is_voided
+  and coalesce(o.username_suffix, o.db_user) is not null
+  and lower(coalesce(o.username_suffix, o.db_user)) not in (select suffix from s);
+grant select on public_metrics.v_suffix_org to avni_metrics_writer, avni_metrics_reader;

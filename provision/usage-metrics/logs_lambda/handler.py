@@ -243,6 +243,14 @@ def handler(event, context):
     if payload["dry_run"]:
         return {"day": payload["day"], "rows": len(payload["counts"]), "no_identity": dict(no_identity)}
 
+    if event.get("log_measures_only"):
+        # Re-run of the firewall-log measures alone (e.g. after a matching fix): replace only those
+        # rows and skip the database one-day views, so media and phone rows for the day are kept.
+        payload["replace"] = [["Data entry app against the phone", m] for m in (
+            "Subjects saved on the web", "Enrolments saved on the web", "Visits saved on the web")] + \
+            [["Media", "Images opened on the web"], ["Voids", "Records voided on the web"]]
+        payload["skip_day_views"] = True
+        payload["counts"] = [c for c in payload["counts"] if "suffix" in c]
     if not have_log:
         # Keep any web, media-view and void rows written while the log still held this day.
         payload["replace"] = [["Data entry app against the phone", m] for m in (
