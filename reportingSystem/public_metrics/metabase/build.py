@@ -65,7 +65,7 @@ from x join public_metrics.v_live_orgs o using (organisation_id)
 where coalesce(web, 0) > 0
 order by 4 desc, 2 desc""", [MONTHS], desc="Subjects, enrolments and visits saved from the web against those sent from phones, over the last Months full months. Web data starts 5 Sep 2026.")
 
-C["top_used"] = card("Top organisations by use", """
+C["top_used"] = card("Most active organisations", """
 select o.organisation_name as "Organisation",
        case when max(u.measure) = 'Files stored' then max(u.value) else sum(u.value) end as "Total"
 from public_metrics.v_usage_monthly u join public_metrics.v_live_orgs o using (organisation_id)
@@ -77,7 +77,7 @@ group by 1 order by 2 desc limit {{top}}""",
      tag("months", "Months", "number", 3), tag("top", "How many", "number", 5)], display="row",
     desc="Organisations using a feature most over the last full months.")
 
-C["top_setup"] = card("Organisations that have a set-up feature", """
+C["top_setup"] = card("Organisations with this configuration", """
 select o.organisation_name as "Organisation", sum(coalesce(s.item_count, 1)) as "Items set up"
 from public_metrics.v_feature_setup s join public_metrics.v_live_orgs o using (organisation_id)
 where s.feature_group || ' · ' || s.feature = {{setup_feature}}

@@ -111,14 +111,14 @@ D["summary"] = dashboard("Feature usage: summary",
      ("trend_orgs_table", 25, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")]),
      text(45, 0, 24, 28, SOURCES)])
 
-pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
+pm = param("measure", "Activity: Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
 pt = param("top", "How many", "number/=", default=5)
-ps = param("setup_feature", "Set-up feature", values=setup_features, default="Cards · Query cards")
+ps = param("setup_feature", "Configuration: Feature", values=setup_features, default="Cards · Query cards")
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pm, pmo, pt, ps],
-    [text(0, 0, 24, 6, "### How to use\n- **Feature · Measure**: ranks organisations by use over the last *n* **Months**\n- **Set-up feature**: lists the organisations that have it, with how many items each has configured (for example cards or dashboards)\n- Some set-up features are only switched on or off, such as *Organisation settings · Draft save*; they have no items to count, so *Items set up* shows 1, meaning switched on\n- For *Files stored* the highest month is shown, not a sum\n- Every number counted by month leaves out the current month, because it is not finished. Set-up features show today's state.\n- How current each number is, and how far back it goes: see *Where these numbers come from* at the bottom of *Feature usage: summary*"),
+    [text(0, 0, 24, 6, "### How to use\n- **Activity: Feature · Measure**: ranks organisations by use over the last *n* **Months**\n- **Configuration: Feature**: lists the organisations that have it configured, with how many items each has (for example cards or dashboards)\n- Some set-up features are only switched on or off, such as *Organisation settings · Draft save*; they have no items to count, so *Items set up* shows 1, meaning switched on\n- For *Files stored* the highest month is shown, not a sum\n- Every number counted by month leaves out the current month, because it is not finished. Set-up features show today's state.\n- How current each number is, and how far back it goes: see *Where these numbers come from* at the bottom of *Feature usage: summary*"),
      ("top_used", 6, 0, 12, 9, [m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
      ("top_setup", 6, 12, 12, 9, [m(ps, "top_setup", "setup_feature")])])
