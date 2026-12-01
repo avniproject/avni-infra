@@ -32,8 +32,8 @@ SOURCES = """## Where these numbers come from
   - **`usage_daily`**, a table filled **once a night at 03:00 IST** by the job `avni-usage-metrics-logs` / `avni-usage-metrics-db`: web saves, images opened on the web and web voids from the web firewall log; records sent from phones from sync records; checklist items; media files from a daily S3 inventory.
 - **`v_feature_setup`** is a plain view of what each organisation has switched on or configured, always current.
 - **How far back each measure goes, and why:**
-  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log `aws-waf-logs-ddos-blocked` (CloudWatch), which holds data from that date.
-  - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: `public.sync_telemetry`, the `done` counts in `entity_status -> 'push'` for Individual, ProgramEnrolment, Encounter and ProgramEncounter. Start date chosen for the backfill; the records go further back.
+  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log `aws-waf-logs-ddos-blocked` (CloudWatch), which holds data from that date. Counted from the data entry app's own endpoints, which only the web app calls: saves are `POST /web/individuals`, `/web/programEnrolments`, `/web/programEncounters`, `/web/encounters`; images opened are `GET /media/signedUrl` and `POST /media/signedUrls`; voids are `DELETE /web/subject|encounter|programEnrolment|programEncounter/{uuid}`. The organisation is the suffix of the username on each request.
+  - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: `public.sync_telemetry`, the `done` counts in `entity_status -> 'push'` for Individual, ProgramEnrolment, Encounter and ProgramEncounter. **Not from the firewall log:** the phone app sends records to different endpoints (without `/web`) whose requests carry only a login token, while each sync row already records the organisation and how many records the phone sent. Start date chosen for the backfill; the records go further back.
   - *Checklist items completed*: from **1 Dec 2024**. Source: `public.checklist_item` by `completion_date`, counted one day at a time by the nightly job. Same backfill choice.
   - *Files added*: from **1 Dec 2024**. Source: each file's upload date (`LastModifiedDate`) in the daily S3 inventory of `prod-user-media`. Files deleted since are not counted.
   - *Files stored*: from **28 Nov 2026**. Source: the daily S3 inventory of `prod-user-media`, a snapshot of each day. Earlier totals cannot be rebuilt.
@@ -67,11 +67,11 @@ def dashboard(name, desc, params, cards):
 D = {}
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up, which they used last month, and who leans on the web. avni-product-ops#331.",
-    [], [text(0, 0, 24, 14, SOURCES),
-         text(14, 0, 24, 2, "### Last full month: who used what, and what is set up"),
-         ("used_summary", 16, 0, 12, 10, []), ("setup_summary", 16, 12, 12, 10, []),
-         text(26, 0, 24, 2, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. Web data starts 5 Sep 2026."),
-         ("dea_vs_phone", 28, 0, 24, 9, [])])
+    [], [text(0, 0, 24, 18, SOURCES),
+         text(18, 0, 24, 2, "### Last full month: who used what, and what is set up"),
+         ("used_summary", 20, 0, 12, 10, []), ("setup_summary", 20, 12, 12, 10, []),
+         text(30, 0, 24, 3, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
+         ("dea_vs_phone", 33, 0, 24, 9, [])])
 
 pf = param("feature", "Feature", values=features_used, default="Comments")
 pm = param("measure", "Measure", values=measures, default="Comments written")
