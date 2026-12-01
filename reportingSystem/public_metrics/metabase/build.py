@@ -33,21 +33,29 @@ select feature_group as "Group", feature as "Feature",
 from public_metrics.v_feature_setup
 group by 1, 2 order by 1, 3 desc""", desc="Live organisations that have each feature switched on or configured.")
 
-C["used_summary"] = card("Features used last full month: organisations per measure", f"""
-select feature as "Feature", measure as "Measure",
-       count(distinct organisation_id) as "Organisations", sum(value) as "Total"
-from public_metrics.v_usage_monthly
-where month = {LAST_FULL} and value > 0
-group by 1, 2 order by 1, 2""", desc="Live organisations that used each feature in the last full calendar month.")
+MONTHS = tag("months", "Months", "number", 3)
+WINDOW = """month >= date_trunc('month', current_date - ({{months}} || ' months')::interval)::date
+  and month < date_trunc('month', current_date)::date"""
 
-C["dea_vs_phone"] = card("Data entry app against the phone, last 3 full months", """
+C["used_summary"] = card("Features used: organisations per measure", f"""
+with w as (select * from public_metrics.v_usage_monthly where {WINDOW} and value > 0)
+select feature as "Feature", measure as "Measure",
+       count(distinct organisation_id) as "Organisations",
+       case when measure = 'Files stored'
+            then sum(value) filter (where month = (select max(month) from w w2 where w2.measure = 'Files stored'))
+            else sum(value) end as "Total"
+from w
+group by 1, 2 order by 1, 2""", [MONTHS],
+    desc="Live organisations that used each feature over the last Months full months. Click a row to drill down below.")
+
+C["dea_vs_phone"] = card("Data entry app against the phone", """
 with x as (
   select organisation_id,
          sum(value) filter (where measure like '%saved on the web') as web,
          sum(value) filter (where measure like '%sent from phones') as phone
   from public_metrics.v_usage_monthly
   where feature = 'Data entry app against the phone'
-    and month >= date_trunc('month', current_date - interval '3 months')::date
+    and month >= date_trunc('month', current_date - ({{months}} || ' months')::interval)::date
     and month < date_trunc('month', current_date)::date
   group by 1)
 select o.organisation_name as "Organisation", coalesce(web, 0) as "Saved on the web",
@@ -55,7 +63,7 @@ select o.organisation_name as "Organisation", coalesce(web, 0) as "Saved on the 
        round(100.0 * coalesce(web, 0) / nullif(coalesce(web, 0) + coalesce(phone, 0), 0), 1) as "Web share %"
 from x join public_metrics.v_live_orgs o using (organisation_id)
 where coalesce(web, 0) > 0
-order by 4 desc, 2 desc""", desc="Subjects, enrolments and visits saved from the web against those sent from phones. Web data starts 5 Sep 2026.")
+order by 4 desc, 2 desc""", [MONTHS], desc="Subjects, enrolments and visits saved from the web against those sent from phones, over the last Months full months. Web data starts 5 Sep 2026.")
 
 C["top_used"] = card("Top organisations by use", """
 select o.organisation_name as "Organisation",
@@ -91,6 +99,35 @@ select s.feature_group as "Group", s.feature as "Feature", s.item_count as "Item
 from public_metrics.v_feature_setup s join public_metrics.v_live_orgs o using (organisation_id)
 where o.organisation_name = {{organisation}}
 order by 1, 2""", [tag("organisation", "Organisation", default="Goonj")])
+
+FM = [tag("feature", "Feature", default="Comments"), tag("measure", "Measure", default="Comments written"), MONTHS]
+
+C["trend_measure"] = card("Drill-down: one measure month by month", f"""
+select month as "Month", count(distinct organisation_id) as "Organisations",
+       sum(value) as "Total"
+from public_metrics.v_usage_monthly
+where feature = {{{{feature}}}} and measure = {{{{measure}}}} and {WINDOW} and value > 0
+group by 1 order by 1""", FM, display="line",
+    viz={"graph.dimensions": ["Month"], "graph.metrics": ["Total", "Organisations"],
+         "series_settings": {"Organisations": {"axis": "right", "display": "bar"}}},
+    desc="Total use and number of organisations using it, per month.")
+
+TOP_ORGS = f"""
+with w as (select * from public_metrics.v_usage_monthly
+           where feature = {{{{feature}}}} and measure = {{{{measure}}}} and {WINDOW}),
+     top as (select organisation_id from w group by 1
+             order by case when {{{{measure}}}} = 'Files stored' then max(value) else sum(value) end desc
+             limit {{{{top}}}})
+select w.month as "Month", o.organisation_name as "Organisation", w.value as "Value"
+from w join top using (organisation_id) join public_metrics.v_live_orgs o using (organisation_id)
+order by 1, 2"""
+FMT = FM + [tag("top", "How many", "number", 5)]
+C["trend_orgs"] = card("Drill-down: top organisations month by month", TOP_ORGS, FMT, display="line",
+    viz={"graph.dimensions": ["Month", "Organisation"], "graph.metrics": ["Value"]},
+    desc="The most active organisations for one measure, one line each.")
+C["trend_orgs_table"] = card("Drill-down: top organisations by month (table)", TOP_ORGS, FMT, display="table",
+    viz={"table.pivot": True, "table.pivot_column": "Month", "table.cell_column": "Value"},
+    desc="The same organisations with exact numbers: one row per organisation, one column per month.")
 
 json.dump({**st, "cards": C}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"), "w"))
 print(C)
