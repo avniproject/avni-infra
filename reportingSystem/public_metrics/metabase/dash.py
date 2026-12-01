@@ -118,10 +118,10 @@ ps = param("setup_feature", "Set-up feature", values=setup_features, default="Ca
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pm, pmo, pt, ps],
-    [text(0, 0, 24, 5, "### How to use\n- **Feature · Measure**: ranks organisations by use over the last *n* **Months**\n- **Set-up feature**: lists the organisations that have it, with how many items each has configured (for example cards or dashboards)\n- Some set-up features are only switched on or off, such as *Organisation settings · Draft save*; they have no items to count, so *Items set up* shows 1, meaning switched on\n- For *Files stored* the highest month is shown, not a sum\n- How current each number is, and how far back it goes: see *Where these numbers come from* at the bottom of *Feature usage: summary*"),
-     ("top_used", 5, 0, 12, 9, [m(pm, "top_used", "measure"),
+    [text(0, 0, 24, 6, "### How to use\n- **Feature · Measure**: ranks organisations by use over the last *n* **Months**\n- **Set-up feature**: lists the organisations that have it, with how many items each has configured (for example cards or dashboards)\n- Some set-up features are only switched on or off, such as *Organisation settings · Draft save*; they have no items to count, so *Items set up* shows 1, meaning switched on\n- For *Files stored* the highest month is shown, not a sum\n- Every number counted by month leaves out the current month, because it is not finished. Set-up features show today's state.\n- How current each number is, and how far back it goes: see *Where these numbers come from* at the bottom of *Feature usage: summary*"),
+     ("top_used", 6, 0, 12, 9, [m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
-     ("top_setup", 5, 12, 12, 9, [m(ps, "top_setup", "setup_feature")])])
+     ("top_setup", 6, 12, 12, 9, [m(ps, "top_setup", "setup_feature")])])
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
 pf2 = param("feature", "Feature", values=features_used, default="Data entry app")
@@ -129,9 +129,9 @@ pmo2 = param("months", "Months", "number/=", default=12)
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
     [po, pf2, pmo2],
-    [text(0, 0, 24, 5, "### How to use\n- Pick an **Organisation**, a **Feature** and how many **Months**\n- Months are full months; the current month is left out\n- The chart shows each of the feature's measures month by month; months with no use show no point\n- The table on the right lists everything the organisation has set up\n- How current each number is, and how far back it goes: see *Where these numbers come from* at the bottom of *Feature usage: summary*"),
-     ("org_monthly", 5, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature"), m(pmo2, "org_monthly", "months")]),
-     ("org_setup", 5, 16, 8, 9, [m(po, "org_setup", "organisation")])])
+    [text(0, 0, 24, 6, "### How to use\n- Pick an **Organisation**, a **Feature** and how many **Months**\n- The chart shows each of the feature's measures month by month; months with no use show no point\n- The table on the right lists everything the organisation has set up\n- Every number counted by month leaves out the current month, because it is not finished. Set-up features show today's state.\n- How current each number is, and how far back it goes: see *Where these numbers come from* at the bottom of *Feature usage: summary*"),
+     ("org_monthly", 6, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature"), m(pmo2, "org_monthly", "months")]),
+     ("org_setup", 6, 16, 8, 9, [m(po, "org_setup", "organisation")])])
 
 json.dump({**st, "dashboards": D}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"), "w"))
 for k, d in D.items():
