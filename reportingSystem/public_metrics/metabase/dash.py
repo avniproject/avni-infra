@@ -86,12 +86,12 @@ D["summary"] = dashboard("Feature usage: summary",
      text(19, 0, 24, 2, "### Over the last *Months* full months\nThe current month is left out because it is not finished. Click a row in *Features used* to drill into that measure below."),
      ("used_summary", 21, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
      ("setup_summary", 21, 12, 12, 10, []),
-     text(31, 0, 24, 3, "### Web against phone\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
-     ("dea_vs_phone", 34, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
-     text(43, 0, 24, 2, "### Drill down: one measure over the months\nPick a *Feature · Measure* (or click a row above). *How many* sets how many organisations get their own line."),
-     ("trend_measure", 45, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
-     ("trend_orgs", 45, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
-     ("trend_orgs_table", 54, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
+     text(49, 0, 24, 3, "### Web against phone\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
+     ("dea_vs_phone", 52, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
+     text(31, 0, 24, 2, "### Drill down: one measure over the months\nPick a *Feature · Measure* (or click a row above). *How many* sets how many organisations get their own line."),
+     ("trend_measure", 33, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
+     ("trend_orgs", 33, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
+     ("trend_orgs_table", 42, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
 
 pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
