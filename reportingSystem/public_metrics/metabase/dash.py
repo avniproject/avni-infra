@@ -22,7 +22,9 @@ def param(slug, name, typ="string/=", values=None, default=None):
 def m(p, card, tag):
     return {"parameter_id": p["id"], "card_id": C[card], "target": ["variable", ["template-tag", tag]]}
 
-SOURCES = """## Where these numbers come from
+SOURCES = """**Work in progress**
+
+## Where these numbers come from
 
 - We measure only organisations with category **Production** and status **Live**. Every number is a count per organisation; no names or records are shown.
 - **Data:** `public_metrics` schema of the production database
@@ -33,7 +35,7 @@ SOURCES = """## Where these numbers come from
   - **`usage_daily`**, a table filled **once a night at 03:00 IST** by the job `avni-usage-metrics-logs` / `avni-usage-metrics-db`: web saves, images opened on the web and web voids from the web firewall log; records sent from phones from sync records; checklist items; media files from a daily S3 inventory.
 - **`v_feature_setup`** is a plain view of what each organisation has switched on or configured, always current.
 - **How far back each measure goes, and why:**
-  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log `aws-waf-logs-ddos-blocked` (CloudWatch), which holds data from that date. Counted from the data entry app's own endpoints, which only the web app calls: saves are `POST /web/individuals`, `/web/programEnrolments`, `/web/programEncounters`, `/web/encounters`; images opened are `GET /media/signedUrl` and `POST /media/signedUrls`; voids are `DELETE /web/subject|encounter|programEnrolment|programEncounter/{uuid}`. The organisation is the suffix of the username on each request.
+  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log `aws-waf-logs-ddos-blocked` (CloudWatch), which holds data from that date. Counted from the data entry app's own endpoints, which only the web app calls: saves are `POST /web/individuals`, `/web/programEnrolments`, `/web/programEncounters`, `/web/encounters`; images opened are `GET /media/signedUrl` and `POST /media/signedUrls`; voids are `DELETE /web/subject|encounter|programEnrolment|programEncounter/{uuid}`. Each request is credited to the organisation whose users carry that username's suffix (the text after `@`), which is not the organisation's name.
   - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: `public.sync_telemetry`, the `done` counts in `entity_status -> 'push'` for Individual, ProgramEnrolment, Encounter and ProgramEncounter. **Not from the firewall log:** the phone app sends records to different endpoints (without `/web`) whose requests carry only a login token, while each sync row already records the organisation and how many records the phone sent. Start date chosen for the backfill; the records go further back.
   - *Checklist items completed*: from **1 Dec 2024**. Source: `public.checklist_item` by `completion_date`, counted one day at a time by the nightly job. Same backfill choice.
   - *Files added*: from **1 Dec 2024**. Source: each file's upload date (`LastModifiedDate`) in the daily S3 inventory of `prod-user-media`. Files deleted since are not counted.
@@ -68,11 +70,11 @@ def dashboard(name, desc, params, cards):
 D = {}
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up, which they used last month, and who leans on the web. avni-product-ops#331.",
-    [], [text(0, 0, 24, 18, SOURCES),
-         text(18, 0, 24, 2, "### Last full month: who used what, and what is set up"),
-         ("used_summary", 20, 0, 12, 10, []), ("setup_summary", 20, 12, 12, 10, []),
-         text(30, 0, 24, 3, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
-         ("dea_vs_phone", 33, 0, 24, 9, [])])
+    [], [text(0, 0, 24, 19, SOURCES),
+         text(19, 0, 24, 2, "### Last full month: who used what, and what is set up"),
+         ("used_summary", 21, 0, 12, 10, []), ("setup_summary", 21, 12, 12, 10, []),
+         text(31, 0, 24, 3, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
+         ("dea_vs_phone", 34, 0, 24, 9, [])])
 
 pf = param("feature", "Feature", values=features_used, default="Comments")
 pm = param("measure", "Measure", values=measures, default="Comments written")
@@ -82,19 +84,19 @@ ps = param("setup_feature", "Set-up feature", values=setup_features, default="Ca
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pf, pm, pmo, pt, ps],
-    [text(0, 0, 24, 3, "### How to use\nPick a **Feature** and a **Measure** (the measure must belong to the feature) to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. Where the numbers come from: see *Feature usage: summary*."),
-     ("top_used", 3, 0, 12, 9, [m(pf, "top_used", "feature"), m(pm, "top_used", "measure"),
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature** and a **Measure** (the measure must belong to the feature) to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. Where the numbers come from: see *Feature usage: summary*."),
+     ("top_used", 4, 0, 12, 9, [m(pf, "top_used", "feature"), m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
-     ("top_setup", 3, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
+     ("top_setup", 4, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
 pf2 = param("feature", "Feature", values=features_used, default="Data entry app against the phone")
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
     [po, pf2],
-    [text(0, 0, 24, 3, "### How to use\nPick an **Organisation** and a **Feature** to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. Where the numbers come from: see *Feature usage: summary*."),
-     ("org_monthly", 3, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature")]),
-     ("org_setup", 3, 16, 8, 9, [m(po, "org_setup", "organisation")])])
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick an **Organisation** and a **Feature** to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. Where the numbers come from: see *Feature usage: summary*."),
+     ("org_monthly", 4, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature")]),
+     ("org_setup", 4, 16, 8, 9, [m(po, "org_setup", "organisation")])])
 
 json.dump({**st, "dashboards": D}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"), "w"))
 for k, d in D.items():
