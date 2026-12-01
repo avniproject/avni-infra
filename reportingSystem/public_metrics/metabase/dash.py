@@ -29,7 +29,7 @@ SOURCES = """**Work in progress**
 
 - **Data:** `public_metrics` schema of the production database
 - **Role:** `avni_metrics_reader`
-- We measure only organisations with category **Production** and status **Live**. Every number is a count per organisation; no names or records are shown.
+- We measure only organisations with category **Production** and status **Live**. Every number is a count per organisation.
 
 ### How current each number is, and how far back it goes
 
@@ -53,9 +53,8 @@ SOURCES = """**Work in progress**
   - They count requests made; checked on 30 Nov 2026, all web saves and voids succeeded and 99.9% of browser image requests did
   - About 1% of image requests carry no user and are left out
 - **Mobile app counts**
-  - Come from `sync_telemetry`, not the firewall log
-  - Phone requests carry only a login token; each sync row already records the organisation and how many records were sent
-  - Both apps' counts include edits as well as new records
+  - **Data:** `public.sync_telemetry` of the production database
+  - **Role:** `avni_metrics_reader`
 - **Files added** does not count files deleted since, because they are no longer in the inventory.
 - `v_usage_monthly`, which most pages read, is a plain view that joins `v_feature_activity_monthly` with the monthly sums of `usage_daily`.
 - Code: avni-infra `reportingSystem/public_metrics/` and `provision/usage-metrics/`. Design: avni-product-ops `analysis/feature-usage-dashboard/`."""
