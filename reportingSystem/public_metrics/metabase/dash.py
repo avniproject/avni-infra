@@ -107,11 +107,12 @@ D["top"] = dashboard("Feature usage: top organisations",
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
 pf2 = param("feature", "Feature", values=features_used, default="Data entry app")
+pmo2 = param("months", "Months", "number/=", default=12)
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
-    [po, pf2],
-    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick an **Organisation** and a **Feature** to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. Where the numbers come from: see *Feature usage: summary*."),
-     ("org_monthly", 4, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature")]),
+    [po, pf2, pmo2],
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick an **Organisation**, a **Feature** and how many **Months** (full months; the current month is left out) to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. Where the numbers come from: see *Feature usage: summary*."),
+     ("org_monthly", 4, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature"), m(pmo2, "org_monthly", "months")]),
      ("org_setup", 4, 16, 8, 9, [m(po, "org_setup", "organisation")])])
 
 json.dump({**st, "dashboards": D}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"), "w"))

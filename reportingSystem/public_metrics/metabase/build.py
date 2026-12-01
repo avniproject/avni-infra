@@ -89,8 +89,11 @@ C["org_monthly"] = card("Organisation detail: month by month", """
 select u.month as "Month", u.measure as "Measure", u.value as "Value"
 from public_metrics.v_usage_monthly u join public_metrics.v_live_orgs o using (organisation_id)
 where o.organisation_name = {{organisation}} and u.feature = {{feature}}
+  and u.month >= date_trunc('month', current_date - ({{months}} || ' months')::interval)::date
+  and u.month < date_trunc('month', current_date)::date
 order by 1""",
-    [tag("organisation", "Organisation", default="Goonj"), tag("feature", "Feature", default="Data entry app")],
+    [tag("organisation", "Organisation", default="Goonj"), tag("feature", "Feature", default="Data entry app"),
+     tag("months", "Months", "number", 12)],
     display="line", viz={"graph.dimensions": ["Month", "Measure"], "graph.metrics": ["Value"]},
     desc="One organisation's use of one feature, month by month.")
 
