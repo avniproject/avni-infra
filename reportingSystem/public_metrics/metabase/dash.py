@@ -23,9 +23,7 @@ def param(slug, name, typ="string/=", values=None, default=None):
 def m(p, card, tag):
     return {"parameter_id": p["id"], "card_id": C[card], "target": ["variable", ["template-tag", tag]]}
 
-SOURCES = """**Work in progress**
-
-## Where these numbers come from
+SOURCES = """## Where these numbers come from
 
 - **Data:** `public_metrics` schema of the production database
 - **Role:** `avni_metrics_reader`
@@ -96,16 +94,16 @@ click = {"type": "crossfilter", "parameterMapping": {
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up and used, who leans on the web, and a drill-down into any one measure. avni-product-ops#331.",
     [sm, sme, st_],
-    [text(0, 0, 24, 27, SOURCES),
-     text(27, 0, 24, 3, "### Over the last *n* Months\n- The current month is left out because it is not finished\n- Click a row in *Features used* (its *Feature · Measure* value) to drill into that measure below; or choose it in the *Feature · Measure* filter at the top"),
-     ("used_summary", 30, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
-     ("setup_summary", 30, 12, 12, 10, []),
-     text(59, 0, 24, 4, "### Web against phone\n- Organisations ranked by the share of subjects, enrolments and visits saved from the data entry app\n- *Saved on the web*: firewall log, `/web` save endpoints, from 5 Sep 2026\n- *Sent from phones*: `public.sync_telemetry`\n- Both count edits as well as new records"),
-     ("dea_vs_phone", 63, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
-     text(40, 0, 24, 3, "### Drill down: one measure over the months\n- Follows the *Feature · Measure* filter at the top, or a click in *Features used*\n- *How many* sets how many organisations get their own line"),
-     ("trend_measure", 43, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
-     ("trend_orgs", 43, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
-     ("trend_orgs_table", 52, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
+    [     text(0, 0, 24, 3, "### Over the last *n* Months\n- The current month is left out because it is not finished\n- Click a row in *Features used* (its *Feature · Measure* value) to drill into that measure below; or choose it in the *Feature · Measure* filter at the top"),
+     ("used_summary", 3, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
+     ("setup_summary", 3, 12, 12, 10, []),
+     text(32, 0, 24, 4, "### Web against phone\n- Organisations ranked by the share of subjects, enrolments and visits saved from the data entry app\n- *Saved on the web*: firewall log, `/web` save endpoints, from 5 Sep 2026\n- *Sent from phones*: `public.sync_telemetry`\n- Both count edits as well as new records"),
+     ("dea_vs_phone", 36, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
+     text(13, 0, 24, 3, "### Drill down: one measure over the months\n- Follows the *Feature · Measure* filter at the top, or a click in *Features used*\n- *How many* sets how many organisations get their own line"),
+     ("trend_measure", 16, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
+     ("trend_orgs", 16, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
+     ("trend_orgs_table", 25, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")]),
+     text(45, 0, 24, 25, SOURCES)])
 
 pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
@@ -114,10 +112,10 @@ ps = param("setup_feature", "Set-up feature", values=setup_features, default="Ca
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pm, pmo, pt, ps],
-    [text(0, 0, 24, 9, "**Work in progress**\n\n### How to use\n- **Feature · Measure**: ranks organisations by use over the last *n* **Months**\n- **Set-up feature**: lists the organisations that have it, with how many items each has configured (for example cards or dashboards)\n- Some set-up features are only switched on or off, such as *Organisation settings · Draft save*; they have no items to count, so *Items set up* shows 1, meaning switched on\n- For *Files stored* the highest month is shown, not a sum\n- How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*\n- These five measures come from the web firewall log, so they start on 5 Sep 2026:\n  - *Data entry app · Subjects saved on the web*\n  - *Data entry app · Enrolments saved on the web*\n  - *Data entry app · Visits saved on the web*\n  - *Media · Images opened on the web*\n  - *Voids · Records voided on the web*"),
-     ("top_used", 9, 0, 12, 9, [m(pm, "top_used", "measure"),
+    [text(0, 0, 24, 8, "### How to use\n- **Feature · Measure**: ranks organisations by use over the last *n* **Months**\n- **Set-up feature**: lists the organisations that have it, with how many items each has configured (for example cards or dashboards)\n- Some set-up features are only switched on or off, such as *Organisation settings · Draft save*; they have no items to count, so *Items set up* shows 1, meaning switched on\n- For *Files stored* the highest month is shown, not a sum\n- How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*\n- These five measures come from the web firewall log, so they start on 5 Sep 2026:\n  - *Data entry app · Subjects saved on the web*\n  - *Data entry app · Enrolments saved on the web*\n  - *Data entry app · Visits saved on the web*\n  - *Media · Images opened on the web*\n  - *Voids · Records voided on the web*"),
+     ("top_used", 8, 0, 12, 9, [m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
-     ("top_setup", 9, 12, 12, 9, [m(ps, "top_setup", "setup_feature")])])
+     ("top_setup", 8, 12, 12, 9, [m(ps, "top_setup", "setup_feature")])])
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
 pf2 = param("feature", "Feature", values=features_used, default="Data entry app")
@@ -125,9 +123,9 @@ pmo2 = param("months", "Months", "number/=", default=12)
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
     [po, pf2, pmo2],
-    [text(0, 0, 24, 9, "**Work in progress**\n\n### How to use\n- Pick an **Organisation**, a **Feature** and how many **Months**\n- Months are full months; the current month is left out\n- The chart shows each of the feature's measures month by month; months with no use show no point\n- The table on the right lists everything the organisation has set up\n- How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*\n- These five measures come from the web firewall log, so they start on 5 Sep 2026:\n  - *Data entry app · Subjects saved on the web*\n  - *Data entry app · Enrolments saved on the web*\n  - *Data entry app · Visits saved on the web*\n  - *Media · Images opened on the web*\n  - *Voids · Records voided on the web*"),
-     ("org_monthly", 9, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature"), m(pmo2, "org_monthly", "months")]),
-     ("org_setup", 9, 16, 8, 9, [m(po, "org_setup", "organisation")])])
+    [text(0, 0, 24, 8, "### How to use\n- Pick an **Organisation**, a **Feature** and how many **Months**\n- Months are full months; the current month is left out\n- The chart shows each of the feature's measures month by month; months with no use show no point\n- The table on the right lists everything the organisation has set up\n- How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*\n- These five measures come from the web firewall log, so they start on 5 Sep 2026:\n  - *Data entry app · Subjects saved on the web*\n  - *Data entry app · Enrolments saved on the web*\n  - *Data entry app · Visits saved on the web*\n  - *Media · Images opened on the web*\n  - *Voids · Records voided on the web*"),
+     ("org_monthly", 8, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature"), m(pmo2, "org_monthly", "months")]),
+     ("org_setup", 8, 16, 8, 9, [m(po, "org_setup", "organisation")])])
 
 json.dump({**st, "dashboards": D}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"), "w"))
 for k, d in D.items():
