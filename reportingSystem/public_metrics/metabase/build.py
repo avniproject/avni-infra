@@ -83,7 +83,7 @@ from public_metrics.v_feature_setup s join public_metrics.v_live_orgs o using (o
 where s.feature_group || ' · ' || s.feature = {{setup_feature}}
 group by 1 order by 2 desc, 1""",
     [tag("setup_feature", "Set-up feature", default="Cards · Query cards")], display="table",
-    desc="Every live organisation that has the feature, most items first. On/off settings show 1.")
+    desc="Every live organisation that has the feature, most items first. Features that are only switched on or off show 1, meaning switched on.")
 
 C["org_monthly"] = card("Organisation detail: month by month", """
 select u.month as "Month", u.measure as "Measure", u.value as "Value"
