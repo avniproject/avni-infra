@@ -22,11 +22,36 @@ def param(slug, name, typ="string/=", values=None, default=None):
 def m(p, card, tag):
     return {"parameter_id": p["id"], "card_id": C[card], "target": ["variable", ["template-tag", tag]]}
 
+SOURCES = """## Where these numbers come from
+
+- Every number is a **count per live organisation** (category *Production*, status *Live*). No names, no records.
+- The data is in the **`public_metrics` schema of the production database**, read from the **read copy** by the counts-only login `avni_metrics_reader` (Metabase connection 375, *Avni metrics (prod, read-only)*).
+- `public_metrics` was created on 10 Nov 2026 after the Metabase incident, for the website numbers. This dashboard added one table and nine views to it (avni-product-ops#331).
+- **`v_usage_monthly`** is a plain view, not materialised: it is recomputed every time a page loads. It joins two sources:
+  - **`v_feature_activity_monthly`**, a plain view counting activity tables live: comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures. Always current, last 24 months.
+  - **`usage_daily`**, a table filled **once a night at 03:00 IST** by the job `avni-usage-metrics-logs` / `avni-usage-metrics-db`: web saves, images opened on the web and web voids from the web firewall log; records sent from phones from sync records; checklist items; media files from a daily S3 inventory.
+- **`v_feature_setup`** is a plain view of what each organisation has switched on or configured, always current.
+- **History:** web saves, images opened and voids from **5 Sep 2026** (the firewall log starts there); phone and checklist counts and files added from **Dec 2024**; files stored from **28 Nov 2026**; other features 24 months back.
+- Code: avni-infra `reportingSystem/public_metrics/` and `provision/usage-metrics/`. Design: avni-product-ops `analysis/feature-usage-dashboard/`."""
+
+
+def text(row, col, sx, sy, md):
+    return ("__text__", row, col, sx, sy, md)
+
+
 def dashboard(name, desc, params, cards):
     existing = [d for d in call("GET", f"/collection/{CID}/items?models=dashboard")["data"] if d["name"] == name]
     did = existing[0]["id"] if existing else call("POST", "/dashboard", {"name": name, "description": desc, "collection_id": CID})["id"]
     dashcards = []
     for i, (card, row, col, sx, sy, maps) in enumerate(cards):
+        if card == "__text__":
+            dashcards.append({"id": -(i + 1), "card_id": None, "row": row, "col": col, "size_x": sx, "size_y": sy,
+                              "parameter_mappings": [],
+                              "visualization_settings": {"virtual_card": {"name": None, "display": "text",
+                                                                          "visualization_settings": {},
+                                                                          "dataset_query": {}, "archived": False},
+                                                         "text": maps}})
+            continue
         dashcards.append({"id": -(i + 1), "card_id": C[card], "row": row, "col": col, "size_x": sx, "size_y": sy,
                           "parameter_mappings": maps, "visualization_settings": {}})
     call("PUT", f"/dashboard/{did}", {"parameters": params, "dashcards": dashcards, "description": desc})
@@ -35,7 +60,11 @@ def dashboard(name, desc, params, cards):
 D = {}
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up, which they used last month, and who leans on the web. avni-product-ops#331.",
-    [], [("used_summary", 0, 0, 12, 10, []), ("setup_summary", 0, 12, 12, 10, []), ("dea_vs_phone", 10, 0, 24, 9, [])])
+    [], [text(0, 0, 24, 7, SOURCES),
+         text(7, 0, 24, 2, "### Last full month: who used what, and what is set up"),
+         ("used_summary", 9, 0, 12, 10, []), ("setup_summary", 9, 12, 12, 10, []),
+         text(19, 0, 24, 2, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. Web data starts 5 Sep 2026."),
+         ("dea_vs_phone", 21, 0, 24, 9, [])])
 
 pf = param("feature", "Feature", values=features_used, default="Comments")
 pm = param("measure", "Measure", values=measures, default="Comments written")
@@ -45,17 +74,19 @@ ps = param("setup_feature", "Set-up feature", values=setup_features, default="Ca
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pf, pm, pmo, pt, ps],
-    [("top_used", 0, 0, 12, 9, [m(pf, "top_used", "feature"), m(pm, "top_used", "measure"),
+    [text(0, 0, 24, 3, "### How to use\nPick a **Feature** and a **Measure** (the measure must belong to the feature) to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. Where the numbers come from: see *Feature usage: summary*."),
+     ("top_used", 3, 0, 12, 9, [m(pf, "top_used", "feature"), m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
-     ("top_setup", 0, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
+     ("top_setup", 3, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
 pf2 = param("feature", "Feature", values=features_used, default="Data entry app against the phone")
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
     [po, pf2],
-    [("org_monthly", 0, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature")]),
-     ("org_setup", 0, 16, 8, 9, [m(po, "org_setup", "organisation")])])
+    [text(0, 0, 24, 3, "### How to use\nPick an **Organisation** and a **Feature** to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. Where the numbers come from: see *Feature usage: summary*."),
+     ("org_monthly", 3, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature")]),
+     ("org_setup", 3, 16, 8, 9, [m(po, "org_setup", "organisation")])])
 
 json.dump({**st, "dashboards": D}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"), "w"))
 for k, d in D.items():
