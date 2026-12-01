@@ -5,6 +5,7 @@ st = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "st
 lists = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lists.json")))
 features_used = sorted({r[0] for r in lists["used"]})
 measures = sorted({r[1] for r in lists["used"]})
+feature_measures = sorted({f"{r[0]} · {r[1]}" for r in lists["used"]})
 setup_features = sorted({r[1] for r in lists["setup"]})
 r = call("POST", "/dataset", {"database": 375, "type": "native",
          "native": {"query": "select organisation_name from public_metrics.v_live_orgs order by 1"}})
@@ -72,39 +73,35 @@ def dashboard(name, desc, params, cards):
 
 D = {}
 sm = param("months", "Months", "number/=", default=3)
-sf = param("feature", "Feature", values=features_used, default="Comments")
-sme = param("measure", "Measure", values=measures, default="Comments written")
+sme = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 st_ = param("top", "How many", "number/=", default=5)
 # Clicking a row in "Features used" sets Feature and Measure, so the drill-down follows it.
 click = {"type": "crossfilter", "parameterMapping": {
-    sf["id"]: {"id": sf["id"], "source": {"type": "column", "id": "Feature", "name": "Feature"},
-               "target": {"type": "parameter", "id": sf["id"]}},
-    sme["id"]: {"id": sme["id"], "source": {"type": "column", "id": "Measure", "name": "Measure"},
+    sme["id"]: {"id": sme["id"], "source": {"type": "column", "id": "Feature · Measure", "name": "Feature · Measure"},
                 "target": {"type": "parameter", "id": sme["id"]}}}}
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up and used, who leans on the web, and a drill-down into any one measure. avni-product-ops#331.",
-    [sm, sf, sme, st_],
+    [sm, sme, st_],
     [text(0, 0, 24, 19, SOURCES),
      text(19, 0, 24, 2, "### Over the last *Months* full months\nThe current month is left out because it is not finished. Click a row in *Features used* to drill into that measure below."),
      ("used_summary", 21, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
      ("setup_summary", 21, 12, 12, 10, []),
      text(31, 0, 24, 3, "### Web against phone\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
      ("dea_vs_phone", 34, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
-     text(43, 0, 24, 2, "### Drill down: one measure over the months\nPick a *Feature* and *Measure* (or click a row above). *How many* sets how many organisations get their own line."),
-     ("trend_measure", 45, 0, 12, 9, [m(sf, "trend_measure", "feature"), m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
-     ("trend_orgs", 45, 12, 12, 9, [m(sf, "trend_orgs", "feature"), m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
-     ("trend_orgs_table", 54, 0, 24, 7, [m(sf, "trend_orgs_table", "feature"), m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
+     text(43, 0, 24, 2, "### Drill down: one measure over the months\nPick a *Feature · Measure* (or click a row above). *How many* sets how many organisations get their own line."),
+     ("trend_measure", 45, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
+     ("trend_orgs", 45, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
+     ("trend_orgs_table", 54, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
 
-pf = param("feature", "Feature", values=features_used, default="Comments")
-pm = param("measure", "Measure", values=measures, default="Comments written")
+pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
 pt = param("top", "How many", "number/=", default=5)
 ps = param("setup_feature", "Set-up feature", values=setup_features, default="Calendars")
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
-    [pf, pm, pmo, pt, ps],
-    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature** and a **Measure** (the measure must belong to the feature) to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. Where the numbers come from: see *Feature usage: summary*."),
-     ("top_used", 4, 0, 12, 9, [m(pf, "top_used", "feature"), m(pm, "top_used", "measure"),
+    [pm, pmo, pt, ps],
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature · Measure** to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. Where the numbers come from: see *Feature usage: summary*."),
+     ("top_used", 4, 0, 12, 9, [m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
      ("top_setup", 4, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
 

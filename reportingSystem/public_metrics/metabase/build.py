@@ -39,13 +39,13 @@ WINDOW = """month >= date_trunc('month', current_date - ({{months}} || ' months'
 
 C["used_summary"] = card("Features used: organisations per measure", f"""
 with w as (select * from public_metrics.v_usage_monthly where {WINDOW} and value > 0)
-select feature as "Feature", measure as "Measure",
+select feature || ' · ' || measure as "Feature · Measure",
        count(distinct organisation_id) as "Organisations",
        case when measure = 'Files stored'
             then sum(value) filter (where month = (select max(month) from w w2 where w2.measure = 'Files stored'))
             else sum(value) end as "Total"
 from w
-group by 1, 2 order by 1, 2""", [MONTHS],
+group by feature, measure order by feature, measure""", [MONTHS],
     desc="Live organisations that used each feature over the last Months full months. Click a row to drill down below.")
 
 C["dea_vs_phone"] = card("Data entry app against the phone", """
@@ -67,13 +67,13 @@ order by 4 desc, 2 desc""", [MONTHS], desc="Subjects, enrolments and visits save
 
 C["top_used"] = card("Top organisations by use", """
 select o.organisation_name as "Organisation",
-       case when {{measure}} = 'Files stored' then max(u.value) else sum(u.value) end as "Total"
+       case when max(u.measure) = 'Files stored' then max(u.value) else sum(u.value) end as "Total"
 from public_metrics.v_usage_monthly u join public_metrics.v_live_orgs o using (organisation_id)
-where u.feature = {{feature}} and u.measure = {{measure}}
+where u.feature || ' · ' || u.measure = {{measure}}
   and u.month >= date_trunc('month', current_date - ({{months}} || ' months')::interval)::date
   and u.month < date_trunc('month', current_date)::date
 group by 1 order by 2 desc limit {{top}}""",
-    [tag("feature", "Feature", default="Comments"), tag("measure", "Measure", default="Comments written"),
+    [tag("measure", "Feature · Measure", default="Comments · Comments written"),
      tag("months", "Months", "number", 3), tag("top", "How many", "number", 5)], display="row",
     desc="Organisations using a feature most over the last full months.")
 
@@ -100,13 +100,13 @@ from public_metrics.v_feature_setup s join public_metrics.v_live_orgs o using (o
 where o.organisation_name = {{organisation}}
 order by 1, 2""", [tag("organisation", "Organisation", default="Goonj")])
 
-FM = [tag("feature", "Feature", default="Comments"), tag("measure", "Measure", default="Comments written"), MONTHS]
+FM = [tag("measure", "Feature · Measure", default="Comments · Comments written"), MONTHS]
 
 C["trend_measure"] = card("Drill-down: one measure month by month", f"""
 select month as "Month", count(distinct organisation_id) as "Organisations",
        sum(value) as "Total"
 from public_metrics.v_usage_monthly
-where feature = {{{{feature}}}} and measure = {{{{measure}}}} and {WINDOW} and value > 0
+where feature || ' · ' || measure = {{{{measure}}}} and {WINDOW} and value > 0
 group by 1 order by 1""", FM, display="line",
     viz={"graph.dimensions": ["Month"], "graph.metrics": ["Total", "Organisations"],
          "series_settings": {"Organisations": {"axis": "right", "display": "bar"}}},
@@ -114,9 +114,9 @@ group by 1 order by 1""", FM, display="line",
 
 TOP_ORGS = f"""
 with w as (select * from public_metrics.v_usage_monthly
-           where feature = {{{{feature}}}} and measure = {{{{measure}}}} and {WINDOW}),
+           where feature || ' · ' || measure = {{{{measure}}}} and {WINDOW}),
      top as (select organisation_id from w group by 1
-             order by case when {{{{measure}}}} = 'Files stored' then max(value) else sum(value) end desc
+             order by case when max(measure) = 'Files stored' then max(value) else sum(value) end desc
              limit {{{{top}}}})
 select w.month as "Month", o.organisation_name as "Organisation", w.value as "Value"
 from w join top using (organisation_id) join public_metrics.v_live_orgs o using (organisation_id)
