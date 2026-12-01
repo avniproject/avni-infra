@@ -54,7 +54,7 @@ SOURCES = """**Work in progress**
   - About 1% of image requests carry no user and are left out
 - **Mobile app counts**
   - **Data:** `public.sync_telemetry` of the production database
-  - **Role:** `avni_metrics_reader`
+  - **Role:** `avni_metrics_writer` (the nightly job)
 - **Files added** does not count files deleted since, because they are no longer in the inventory.
 - `v_usage_monthly`, which most pages read, is a plain view that joins `v_feature_activity_monthly` with the monthly sums of `usage_daily`.
 - Code: avni-infra `reportingSystem/public_metrics/` and `provision/usage-metrics/`. Design: avni-product-ops `analysis/feature-usage-dashboard/`."""
