@@ -27,22 +27,29 @@ SOURCES = """**Work in progress**
 
 ## Where these numbers come from
 
-- We measure only organisations with category **Production** and status **Live**. Every number is a count per organisation; no names or records are shown.
 - **Data:** `public_metrics` schema of the production database
 - **Role:** `avni_metrics_reader`
-- `public_metrics` was created on 10 Nov 2026 after the Metabase incident, for the website numbers. This dashboard added one table and nine views to it (avni-product-ops#331).
-- **`v_usage_monthly`** is a plain view: it is recomputed every time a page loads. It joins two sources:
-  - **`v_feature_activity_monthly`**, a plain view counting activity tables live: comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures. Always current, last 24 months.
-  - **`usage_daily`**, a table filled **once a night at 03:00 IST** by the job `avni-usage-metrics-logs` / `avni-usage-metrics-db`: web saves, images opened on the web and web voids from the web firewall log; records sent from phones from sync records; checklist items; media files from a daily S3 inventory.
-- **`v_feature_setup`** is a plain view of what each organisation has switched on or configured, always current.
-- **How far back each measure goes, and why:**
-  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log `aws-waf-logs-ddos-blocked` (CloudWatch), which holds data from that date. Counted from the data entry app's own endpoints, which only the web app calls: saves are `POST /web/individuals`, `/web/programEnrolments`, `/web/programEncounters`, `/web/encounters`; images opened are `GET /media/signedUrl` and `POST /media/signedUrls`; voids are `DELETE /web/subject|encounter|programEnrolment|programEncounter/{uuid}`. Each request is credited to the organisation whose users carry that username's suffix (the text after `@`), which is not the organisation's name. Only requests from a browser are counted; the Android app and integrations call some of the same endpoints. These count requests made, not only successful ones. Checked against the load balancer log for 30 Nov 2026: all web saves and voids succeeded, and browser image requests succeeded 99.9% of the time.
-  - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: `public.sync_telemetry`, the `done` counts in `entity_status -> 'push'` for Individual, ProgramEnrolment, Encounter and ProgramEncounter. **Not from the firewall log:** the phone app sends records to different endpoints (without `/web`) whose requests carry only a login token, while each sync row already records the organisation and how many records the phone sent. Start date chosen for the backfill; the records go further back.
-  - *Checklist items completed*: from **1 Dec 2024**. Source: `public.checklist_item` by `completion_date`, counted one day at a time by the nightly job. Same backfill choice.
-  - *Files added*: from **1 Dec 2024**. Source: each file's upload date (`LastModifiedDate`) in the daily S3 inventory of `prod-user-media`. Files deleted since are not counted.
-  - *Files stored*: from **28 Nov 2026**. Source: the daily S3 inventory of `prod-user-media`, a snapshot of each day. Earlier totals cannot be rebuilt.
-  - Comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures: the **last 24 months**, rolling. Source: counted live by `public_metrics.v_feature_activity_monthly` from `comment`, `comment_thread`, `session`, `attendance_record`, `video_telemetric`, `individual_relationship`, `user_subject_assignment`, `task`, `news`, `manual_message`, `entity_approval_status`, `message_request_queue`, `rule_failure_telemetry` and `rule_failure_log` (all `public`).
-  - Set-up features: **current state only**, no history. Source: `public_metrics.v_feature_setup` over `organisation_config.settings` and the configuration tables.
+- We measure only organisations with category **Production** and status **Live**. Every number is a count per organisation; no names or records are shown.
+
+### How current each number is, and how far back it goes
+
+| How it is counted | Feature · Measure | Source | How current | Goes back to |
+|---|---|---|---|---|
+| **Live**: a view over the live tables, recomputed on every page load | All set-up features | `v_feature_setup` over `organisation_config.settings` and the configuration tables | Current | Today's state only, no history |
+| **Live**: a view over the live tables, recomputed on every page load | Comments, Calendars and attendance, Video playlist, Relationships, Assignment and tasks, Broadcast, Approvals, Messaging, Rules | `v_feature_activity_monthly` over `comment`, `comment_thread`, `session`, `attendance_record`, `video_telemetric`, `individual_relationship`, `user_subject_assignment`, `task`, `news`, `manual_message`, `entity_approval_status`, `message_request_queue`, `rule_failure_telemetry`, `rule_failure_log` | Current | Last 24 months, rolling |
+| **Nightly** from the database into `usage_daily` (03:00 IST) | Mobile app · Subjects / Enrolments / Visits sent from phones | `public.sync_telemetry` (`done` counts in `entity_status -> 'push'`) | Up to yesterday | **1 Dec 2024**: a one-off backfill of 643 days, then nightly |
+| **Nightly** from the database into `usage_daily` (03:00 IST) | Checklists · Checklist items completed | `public.checklist_item` by `completion_date` | Up to yesterday | **1 Dec 2024**: same backfill |
+| **Nightly** from the web firewall log into `usage_daily` (03:00 IST) | Data entry app · Subjects / Enrolments / Visits saved on the web; Media · Images opened on the web; Voids · Records voided on the web | `aws-waf-logs-ddos-blocked` (CloudWatch) | Up to yesterday | **5 Sep 2026**: the oldest data the log holds |
+| **Nightly** from the S3 media inventory into `usage_daily` (03:00 IST) | Media · Files added | Each file's upload date in the daily S3 inventory of `prod-user-media` | Up to yesterday | **1 Dec 2024**: a one-off history of 728 days from upload dates |
+| **Nightly** from the S3 media inventory into `usage_daily` (03:00 IST) | Media · Files stored | The daily S3 inventory, a snapshot of each day | Up to yesterday | **28 Nov 2026**: the first inventory |
+
+**Notes**
+
+- Pages that count *full months* leave out the current month, because it is not finished.
+- **Firewall-log counts** use endpoints only the data entry app calls: saves are `POST /web/individuals`, `/web/programEnrolments`, `/web/programEncounters`, `/web/encounters`; images opened are `GET /media/signedUrl`; voids are `DELETE /web/subject|encounter|programEnrolment|programEncounter/{uuid}`. Only browser requests count, because the Android app and integrations call some of the same endpoints. Each request is credited to the organisation whose users carry that username's suffix (the text after `@`), not by the organisation's name. They count requests made: checked on 30 Nov 2026, all web saves and voids succeeded and 99.9% of browser image requests did. About 1% of image requests carry no user and are left out.
+- **Mobile app counts** come from `sync_telemetry`, not the firewall log: phone requests carry only a login token, and each sync row already records the organisation and how many records were sent. Both apps' counts include edits as well as new records.
+- **Files added** does not count files deleted since, because they are no longer in the inventory.
+- `v_usage_monthly`, which most pages read, is a plain view that joins `v_feature_activity_monthly` with the monthly sums of `usage_daily`.
 - Code: avni-infra `reportingSystem/public_metrics/` and `provision/usage-metrics/`. Design: avni-product-ops `analysis/feature-usage-dashboard/`."""
 
 
@@ -82,16 +89,16 @@ click = {"type": "crossfilter", "parameterMapping": {
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up and used, who leans on the web, and a drill-down into any one measure. avni-product-ops#331.",
     [sm, sme, st_],
-    [text(0, 0, 24, 19, SOURCES),
-     text(19, 0, 24, 2, "### Over the last *Months* full months\nThe current month is left out because it is not finished. Click a row in *Features used* to drill into that measure below."),
-     ("used_summary", 21, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
-     ("setup_summary", 21, 12, 12, 10, []),
-     text(49, 0, 24, 3, "### Web against phone\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
-     ("dea_vs_phone", 52, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
-     text(31, 0, 24, 2, "### Drill down: one measure over the months\nPick a *Feature · Measure* (or click a row above). *How many* sets how many organisations get their own line."),
-     ("trend_measure", 33, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
-     ("trend_orgs", 33, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
-     ("trend_orgs_table", 42, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
+    [text(0, 0, 24, 24, SOURCES),
+     text(24, 0, 24, 2, "### Over the last *Months* full months\nThe current month is left out because it is not finished. Click a row in *Features used* to drill into that measure below."),
+     ("used_summary", 26, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
+     ("setup_summary", 26, 12, 12, 10, []),
+     text(54, 0, 24, 3, "### Web against phone\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
+     ("dea_vs_phone", 57, 0, 24, 9, [m(sm, "dea_vs_phone", "months")]),
+     text(36, 0, 24, 2, "### Drill down: one measure over the months\nPick a *Feature · Measure* (or click a row above). *How many* sets how many organisations get their own line."),
+     ("trend_measure", 38, 0, 12, 9, [m(sme, "trend_measure", "measure"), m(sm, "trend_measure", "months")]),
+     ("trend_orgs", 38, 12, 12, 9, [m(sme, "trend_orgs", "measure"), m(sm, "trend_orgs", "months"), m(st_, "trend_orgs", "top")]),
+     ("trend_orgs_table", 47, 0, 24, 7, [m(sme, "trend_orgs_table", "measure"), m(sm, "trend_orgs_table", "months"), m(st_, "trend_orgs_table", "top")])])
 
 pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
@@ -100,7 +107,7 @@ ps = param("setup_feature", "Set-up feature", values=setup_features, default="Ca
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pm, pmo, pt, ps],
-    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature · Measure** to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. Where the numbers come from: see *Feature usage: summary*."),
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature · Measure** to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*. Firewall-log measures start on 5 Sep 2026."),
      ("top_used", 4, 0, 12, 9, [m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
      ("top_setup", 4, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
@@ -111,7 +118,7 @@ pmo2 = param("months", "Months", "number/=", default=12)
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
     [po, pf2, pmo2],
-    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick an **Organisation**, a **Feature** and how many **Months** (full months; the current month is left out) to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. Where the numbers come from: see *Feature usage: summary*."),
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick an **Organisation**, a **Feature** and how many **Months** (full months; the current month is left out) to see each of its measures month by month; the table on the right lists everything that organisation has set up. Months with no use show no point. How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*. Firewall-log measures start on 5 Sep 2026."),
      ("org_monthly", 4, 0, 16, 9, [m(po, "org_monthly", "organisation"), m(pf2, "org_monthly", "feature"), m(pmo2, "org_monthly", "months")]),
      ("org_setup", 4, 16, 8, 9, [m(po, "org_setup", "organisation")])])
 
