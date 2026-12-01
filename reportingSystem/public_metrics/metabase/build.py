@@ -77,13 +77,13 @@ group by 1 order by 2 desc limit {{top}}""",
      tag("months", "Months", "number", 3), tag("top", "How many", "number", 5)], display="row",
     desc="Organisations using a feature most over the last full months.")
 
-C["top_setup"] = card("Top organisations by set-up", """
+C["top_setup"] = card("Organisations that have a set-up feature", """
 select o.organisation_name as "Organisation", coalesce(s.item_count, 1) as "Items set up"
 from public_metrics.v_feature_setup s join public_metrics.v_live_orgs o using (organisation_id)
 where s.feature = {{setup_feature}}
-order by 2 desc, 1 limit {{top}}""",
-    [tag("setup_feature", "Set-up feature", default="Calendars"), tag("top", "How many", "number", 5)], display="row",
-    desc="Organisations with the most of a feature set up. On/off settings count as 1.")
+order by 2 desc, 1""",
+    [tag("setup_feature", "Set-up feature", default="Query cards")], display="table",
+    desc="Every live organisation that has the feature, most items first. On/off settings show 1.")
 
 C["org_monthly"] = card("Organisation detail: month by month", """
 select u.month as "Month", u.measure as "Measure", u.value as "Value"

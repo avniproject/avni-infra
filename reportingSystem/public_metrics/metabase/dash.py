@@ -90,7 +90,7 @@ D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up and used, who leans on the web, and a drill-down into any one measure. avni-product-ops#331.",
     [sm, sme, st_],
     [text(0, 0, 24, 24, SOURCES),
-     text(24, 0, 24, 2, "### Over the last *Months* full months\nThe current month is left out because it is not finished. Click a row in *Features used* to drill into that measure below."),
+     text(24, 0, 24, 2, "### Over the last *n* Months\nThe current month is left out because it is not finished. Click a row in *Features used* to drill into that measure below."),
      ("used_summary", 26, 0, 12, 10, ([m(sm, "used_summary", "months")], click)),
      ("setup_summary", 26, 12, 12, 10, []),
      text(54, 0, 24, 3, "### Web against phone\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. *Saved on the web* comes from the firewall log (`/web` save endpoints, from 5 Sep 2026); *Sent from phones* comes from `public.sync_telemetry`. Both count edits as well as new records."),
@@ -103,14 +103,14 @@ D["summary"] = dashboard("Feature usage: summary",
 pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
 pt = param("top", "How many", "number/=", default=5)
-ps = param("setup_feature", "Set-up feature", values=setup_features, default="Calendars")
+ps = param("setup_feature", "Set-up feature", values=setup_features, default="Query cards")
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pm, pmo, pt, ps],
-    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature · Measure** to rank organisations by use over the last **Months** full months. Pick a **Set-up feature** to rank organisations by how much of it they have configured. For *Files stored* the highest month is shown, not a sum. How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*. Firewall-log measures start on 5 Sep 2026."),
+    [text(0, 0, 24, 4, "**Work in progress**\n\n### How to use\nPick a **Feature · Measure** to rank organisations by use over the last *n* **Months**. Pick a **Set-up feature** to list the organisations that have it, with how many items each has configured (for example cards or dashboards). On/off settings show 1. For *Files stored* the highest month is shown, not a sum. How current each number is, and how far back it goes: see the table at the top of *Feature usage: summary*. Firewall-log measures start on 5 Sep 2026."),
      ("top_used", 4, 0, 12, 9, [m(pm, "top_used", "measure"),
                                  m(pmo, "top_used", "months"), m(pt, "top_used", "top")]),
-     ("top_setup", 4, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
+     ("top_setup", 4, 12, 12, 9, [m(ps, "top_setup", "setup_feature")])])
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
 pf2 = param("feature", "Feature", values=features_used, default="Data entry app")
