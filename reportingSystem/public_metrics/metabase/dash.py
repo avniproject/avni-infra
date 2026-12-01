@@ -24,7 +24,7 @@ def m(p, card, tag):
 
 SOURCES = """## Where these numbers come from
 
-- Every number is a **count per live organisation** (category *Production*, status *Live*). No names, no records.
+- We measure only organisations with category **Production** and status **Live**. Every number is a count per organisation; no names or records are shown.
 - The data is in the **`public_metrics` schema of the production database**, read from the **read copy** by the counts-only login `avni_metrics_reader` (Metabase connection 375, *Avni metrics (prod, read-only)*).
 - `public_metrics` was created on 10 Nov 2026 after the Metabase incident, for the website numbers. This dashboard added one table and nine views to it (avni-product-ops#331).
 - **`v_usage_monthly`** is a plain view, not materialised: it is recomputed every time a page loads. It joins two sources:
