@@ -32,13 +32,13 @@ SOURCES = """## Where these numbers come from
   - **`usage_daily`**, a table filled **once a night at 03:00 IST** by the job `avni-usage-metrics-logs` / `avni-usage-metrics-db`: web saves, images opened on the web and web voids from the web firewall log; records sent from phones from sync records; checklist items; media files from a daily S3 inventory.
 - **`v_feature_setup`** is a plain view of what each organisation has switched on or configured, always current.
 - **How far back each measure goes, and why:**
-  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log, which holds data from that date.
-  - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: phone sync records. Start date chosen for the backfill; the records go further back.
-  - *Checklist items completed*: from **1 Dec 2024**. Source: checklist items table, counted one day at a time by the nightly job. Same backfill choice.
-  - *Files added*: from **1 Dec 2024**. Source: upload dates in the daily S3 inventory. Files deleted since are not counted.
-  - *Files stored*: from **28 Nov 2026**. Source: the daily S3 inventory, a snapshot of each day. Earlier totals cannot be rebuilt.
-  - Comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures: the **last 24 months**, rolling. Source: their own tables, counted live.
-  - Set-up features: **current state only**, no history.
+  - *Saved on the web*, *Images opened on the web*, *Records voided on the web*: from **5 Sep 2026**. Source: web firewall log `aws-waf-logs-ddos-blocked` (CloudWatch), which holds data from that date.
+  - *Sent from phones* (subjects, enrolments, visits): from **1 Dec 2024**. Source: `public.sync_telemetry`, the `done` counts in `entity_status -> 'push'` for Individual, ProgramEnrolment, Encounter and ProgramEncounter. Start date chosen for the backfill; the records go further back.
+  - *Checklist items completed*: from **1 Dec 2024**. Source: `public.checklist_item` by `completion_date`, counted one day at a time by the nightly job. Same backfill choice.
+  - *Files added*: from **1 Dec 2024**. Source: each file's upload date (`LastModifiedDate`) in the daily S3 inventory of `prod-user-media`. Files deleted since are not counted.
+  - *Files stored*: from **28 Nov 2026**. Source: the daily S3 inventory of `prod-user-media`, a snapshot of each day. Earlier totals cannot be rebuilt.
+  - Comments, attendance, video, relationships, assignment, tasks, broadcast, approvals, messaging, rule failures: the **last 24 months**, rolling. Source: counted live by `public_metrics.v_feature_activity_monthly` from `comment`, `comment_thread`, `session`, `attendance_record`, `video_telemetric`, `individual_relationship`, `user_subject_assignment`, `task`, `news`, `manual_message`, `entity_approval_status`, `message_request_queue`, `rule_failure_telemetry` and `rule_failure_log` (all `public`).
+  - Set-up features: **current state only**, no history. Source: `public_metrics.v_feature_setup` over `organisation_config.settings` and the configuration tables.
 - Code: avni-infra `reportingSystem/public_metrics/` and `provision/usage-metrics/`. Design: avni-product-ops `analysis/feature-usage-dashboard/`."""
 
 
@@ -67,11 +67,11 @@ def dashboard(name, desc, params, cards):
 D = {}
 D["summary"] = dashboard("Feature usage: summary",
     "Which features live organisations have set up, which they used last month, and who leans on the web. avni-product-ops#331.",
-    [], [text(0, 0, 24, 10, SOURCES),
-         text(10, 0, 24, 2, "### Last full month: who used what, and what is set up"),
-         ("used_summary", 12, 0, 12, 10, []), ("setup_summary", 12, 12, 12, 10, []),
-         text(22, 0, 24, 2, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. Web data starts 5 Sep 2026."),
-         ("dea_vs_phone", 24, 0, 24, 9, [])])
+    [], [text(0, 0, 24, 14, SOURCES),
+         text(14, 0, 24, 2, "### Last full month: who used what, and what is set up"),
+         ("used_summary", 16, 0, 12, 10, []), ("setup_summary", 16, 12, 12, 10, []),
+         text(26, 0, 24, 2, "### Web against phone, last 3 full months\nOrganisations ranked by the share of subjects, enrolments and visits saved from the data entry app. Web data starts 5 Sep 2026."),
+         ("dea_vs_phone", 28, 0, 24, 9, [])])
 
 pf = param("feature", "Feature", values=features_used, default="Comments")
 pm = param("measure", "Measure", values=measures, default="Comments written")
