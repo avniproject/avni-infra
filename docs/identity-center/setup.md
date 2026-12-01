@@ -32,7 +32,7 @@ Changes:
 Unchanged:
 
 - Existing IAM users, groups, roles, policies and access keys in every account.
-- Avni workloads, the `avni-*` CLI profiles and scripts, and the `tanuh-cli-*` users and `OrganizationAccountAccessRole` path the Tanuh admins use today.
+- Avni workloads, the `avni-*` CLI profiles and scripts, and the `tanuh-cli-*` users and `OrganizationAccountAccessRole` path the Tanuh admins used at the time (retired 30 Nov 2026, see Open items).
 - SCPs.
 
 Rules that protect production:
@@ -381,5 +381,5 @@ The permission sets grant data reads only through conventions, so most services 
 ## Open items
 
 - How logs are collected is not decided. The permission sets assume CloudWatch Logs. Another store, such as a self-hosted stack, would need its own access.
-- Moving the existing admins from their IAM users to `samanvay-admins` is optional and done one person at a time. Until then, `tofu` work continues through `tanuh-cli-*` and `OrganizationAccountAccessRole`.
+- Done 30 Nov 2026: the admins moved from their `tanuh-cli-*` IAM users to `samanvay-admins`. The `tanuh-staging` and `tanuh-prod` CLI profiles in `tanuh-samanvay-infra`'s `docs/access/aws-config` now sign in with Admin, so `tofu` and the deploy scripts keep their profile names. The users' access keys were switched off on 30 Nov and are deleted on 7 Dec; then remove the users, the `tanuh-cli` group and the `tanuh-cli-assume-only` policy from the management account. `OrganizationAccountAccessRole` stays, for repairs.
 - If the Tanuh accounts leave the Samanvay Ops organization, Identity Center access to them ends immediately. Tanuh's users would need new access in Tanuh's own organization.
