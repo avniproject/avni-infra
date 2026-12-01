@@ -48,13 +48,13 @@ from w
 group by feature, measure order by feature, measure""", [MONTHS],
     desc="Live organisations that used each feature over the last Months full months. Click a row to drill down below.")
 
-C["dea_vs_phone"] = card("Data entry app against the phone", """
+C["dea_vs_phone"] = card("Data entry app against the mobile app", """
 with x as (
   select organisation_id,
          sum(value) filter (where measure like '%saved on the web') as web,
          sum(value) filter (where measure like '%sent from phones') as phone
   from public_metrics.v_usage_monthly
-  where feature = 'Data entry app against the phone'
+  where feature in ('Data entry app', 'Mobile app')
     and month >= date_trunc('month', current_date - ({{months}} || ' months')::interval)::date
     and month < date_trunc('month', current_date)::date
   group by 1)
@@ -90,7 +90,7 @@ select u.month as "Month", u.measure as "Measure", u.value as "Value"
 from public_metrics.v_usage_monthly u join public_metrics.v_live_orgs o using (organisation_id)
 where o.organisation_name = {{organisation}} and u.feature = {{feature}}
 order by 1""",
-    [tag("organisation", "Organisation", default="Goonj"), tag("feature", "Feature", default="Data entry app against the phone")],
+    [tag("organisation", "Organisation", default="Goonj"), tag("feature", "Feature", default="Data entry app")],
     display="line", viz={"graph.dimensions": ["Month", "Measure"], "graph.metrics": ["Value"]},
     desc="One organisation's use of one feature, month by month.")
 

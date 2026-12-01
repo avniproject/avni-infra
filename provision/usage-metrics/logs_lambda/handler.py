@@ -219,7 +219,7 @@ def handler(event, context):
         if not measure:
             continue
         if row.get("suffix"):
-            counts[(row["suffix"].lower(), "Data entry app against the phone", measure)] += n
+            counts[(row["suffix"].lower(), "Data entry app", measure)] += n
         else:
             no_identity["web_saves"] += n
 
@@ -250,21 +250,21 @@ def handler(event, context):
     if event.get("log_measures_only"):
         # Re-run of the firewall-log measures alone (e.g. after a matching fix): replace only those
         # rows and skip the database one-day views, so media and phone rows for the day are kept.
-        payload["replace"] = [["Data entry app against the phone", m] for m in (
+        payload["replace"] = [["Data entry app", m] for m in (
             "Subjects saved on the web", "Enrolments saved on the web", "Visits saved on the web")] + \
             [["Media", "Images opened on the web"], ["Voids", "Records voided on the web"]]
         payload["skip_day_views"] = True
         payload["counts"] = [c for c in payload["counts"] if "suffix" in c]
     if not have_log:
         # Keep any web, media-view and void rows written while the log still held this day.
-        payload["replace"] = [["Data entry app against the phone", m] for m in (
+        payload["replace"] = [["Mobile app", m] for m in (
             "Subjects sent from phones", "Enrolments sent from phones", "Visits sent from phones")] + \
             [["Checklists", "Checklist items completed"]]
     result = invoke_db(payload)
 
     total = sum(counts.values()) + sum(no_identity.values())
     unmatched = result.get("unmatched_value", 0) + sum(no_identity.values())
-    web_saves = sum(v for (s, f, m), v in counts.items() if f == "Data entry app against the phone")
+    web_saves = sum(v for (s, f, m), v in counts.items() if f == "Data entry app")
     if not have_log:
         return {"day": payload["day"], "log_available": False, **result}
     if event.get("day"):

@@ -382,3 +382,29 @@ where not o.is_voided
   and coalesce(o.username_suffix, o.db_user) is not null
   and lower(coalesce(o.username_suffix, o.db_user)) not in (select suffix from s);
 grant select on public_metrics.v_suffix_org to avni_metrics_writer, avni_metrics_reader;
+
+
+-- 12. Added 1 Dec 2026: "Data entry app against the phone" was a comparison, not a feature, and read
+--     badly as a filter prefix. Web saves are now feature "Data entry app", phone pushes "Mobile app".
+create or replace view public_metrics.v_phone_pushes_for_day as
+select st.organisation_id::int as organisation_id,
+       'Mobile app' as feature,
+       case e ->> 'entity'
+           when 'Individual' then 'Subjects sent from phones'
+           when 'ProgramEnrolment' then 'Enrolments sent from phones'
+           else 'Visits sent from phones' end as measure,
+       sum((e ->> 'done')::bigint) as value
+from sync_telemetry st
+         cross join lateral jsonb_array_elements(case when jsonb_typeof(st.entity_status -> 'push') = 'array'
+                                                      then st.entity_status -> 'push' end) e
+where not st.is_voided
+  and st.sync_start_time >= (current_setting('avni.metrics_day', true)::date)::timestamp at time zone 'Asia/Kolkata'
+  and st.sync_start_time < (current_setting('avni.metrics_day', true)::date + 1)::timestamp at time zone 'Asia/Kolkata'
+  and e ->> 'entity' in ('Individual', 'ProgramEnrolment', 'Encounter', 'ProgramEncounter')
+  and (e ->> 'done') ~ '^[0-9]+$'
+group by 1, 2, 3
+having sum((e ->> 'done')::bigint) > 0;
+update public_metrics.usage_daily set feature = 'Data entry app'
+where feature = 'Data entry app against the phone' and measure like '%saved on the web';
+update public_metrics.usage_daily set feature = 'Mobile app'
+where feature = 'Data entry app against the phone' and measure like '%sent from phones';

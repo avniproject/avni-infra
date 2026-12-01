@@ -106,7 +106,7 @@ D["top"] = dashboard("Feature usage: top organisations",
      ("top_setup", 4, 12, 12, 9, [m(ps, "top_setup", "setup_feature"), m(pt, "top_setup", "top")])])
 
 po = param("organisation", "Organisation", values=org_names, default="Goonj")
-pf2 = param("feature", "Feature", values=features_used, default="Data entry app against the phone")
+pf2 = param("feature", "Feature", values=features_used, default="Data entry app")
 D["org"] = dashboard("Feature usage: organisation detail",
     "One organisation: its use of a feature month by month, and everything it has set up.",
     [po, pf2],
