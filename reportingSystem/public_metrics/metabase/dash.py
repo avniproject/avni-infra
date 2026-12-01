@@ -6,7 +6,7 @@ lists = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 features_used = sorted({r[0] for r in lists["used"]})
 measures = sorted({r[1] for r in lists["used"]})
 feature_measures = sorted({f"{r[0]} · {r[1]}" for r in lists["used"]})
-setup_features = sorted({r[1] for r in lists["setup"]})
+setup_features = sorted({f"{r[0]} · {r[1]}" for r in lists["setup"]})
 r = call("POST", "/dataset", {"database": 375, "type": "native",
          "native": {"query": "select organisation_name from public_metrics.v_live_orgs order by 1"}})
 org_names = [row[0] for row in r["data"]["rows"]]  # goes into Metabase config only, never printed
@@ -103,7 +103,7 @@ D["summary"] = dashboard("Feature usage: summary",
 pm = param("measure", "Feature · Measure", values=feature_measures, default="Comments · Comments written")
 pmo = param("months", "Months", "number/=", default=3)
 pt = param("top", "How many", "number/=", default=5)
-ps = param("setup_feature", "Set-up feature", values=setup_features, default="Query cards")
+ps = param("setup_feature", "Set-up feature", values=setup_features, default="Cards · Query cards")
 D["top"] = dashboard("Feature usage: top organisations",
     "Pick a feature and measure to see the organisations using it most; pick a set-up feature to see who has the most of it.",
     [pm, pmo, pt, ps],

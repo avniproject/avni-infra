@@ -28,10 +28,10 @@ def card(name, sql, tags=None, display="table", viz=None, desc=None):
 
 C = {}
 C["setup_summary"] = card("Features set up: organisations per feature", """
-select feature_group as "Group", feature as "Feature",
+select feature_group || ' · ' || feature as "Set-up feature",
        count(distinct organisation_id) as "Organisations", sum(item_count) as "Items set up"
 from public_metrics.v_feature_setup
-group by 1, 2 order by 1, 3 desc""", desc="Live organisations that have each feature switched on or configured.")
+group by feature_group, feature order by feature_group, 2 desc""", desc="Live organisations that have each feature switched on or configured.")
 
 MONTHS = tag("months", "Months", "number", 3)
 WINDOW = """month >= date_trunc('month', current_date - ({{months}} || ' months')::interval)::date
@@ -78,11 +78,11 @@ group by 1 order by 2 desc limit {{top}}""",
     desc="Organisations using a feature most over the last full months.")
 
 C["top_setup"] = card("Organisations that have a set-up feature", """
-select o.organisation_name as "Organisation", coalesce(s.item_count, 1) as "Items set up"
+select o.organisation_name as "Organisation", sum(coalesce(s.item_count, 1)) as "Items set up"
 from public_metrics.v_feature_setup s join public_metrics.v_live_orgs o using (organisation_id)
-where s.feature = {{setup_feature}}
-order by 2 desc, 1""",
-    [tag("setup_feature", "Set-up feature", default="Query cards")], display="table",
+where s.feature_group || ' · ' || s.feature = {{setup_feature}}
+group by 1 order by 2 desc, 1""",
+    [tag("setup_feature", "Set-up feature", default="Cards · Query cards")], display="table",
     desc="Every live organisation that has the feature, most items first. On/off settings show 1.")
 
 C["org_monthly"] = card("Organisation detail: month by month", """
