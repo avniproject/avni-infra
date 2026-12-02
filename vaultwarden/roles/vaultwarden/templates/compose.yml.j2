@@ -1,0 +1,21 @@
+# Managed by avni-infra vaultwarden role.
+services:
+  vaultwarden:
+    image: {{ vw_image }}
+    container_name: vaultwarden
+    restart: unless-stopped
+    env_file: {{ vw_dir }}/vaultwarden.env
+    ports:
+      - "127.0.0.1:443:443"     # nginx and the admin tunnel reach it; the internet comes through nginx
+    volumes:
+      - {{ vw_dir }}/data:/data
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs: [/tmp]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}

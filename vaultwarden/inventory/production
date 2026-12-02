@@ -1,0 +1,10 @@
+# The team vault on Vaultwarden (card avni-product-ops#359). Public on 443 through nginx since 2 Dec 2026;
+# SSH only over AWS Session Manager: no SSH rule and no key pair. ssm-ssh-proxy.sh pushes a throwaway key per run
+# (AVNI_SSH_PUBKEY, default /tmp/temp_rsa_key.pub) with EC2 Instance Connect. Run from vaultwarden/.
+[vaultwarden]
+vaultwarden-production aws_instance_id=i-0ad4488015c2f6105
+
+[vaultwarden:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file={{ lookup('env', 'AVNI_SSH_KEY') | default('/tmp/temp_rsa_key', true) }}
+ansible_ssh_common_args='-o ProxyCommand="{{ playbook_dir }}/../../configure/scripts/ssm-ssh-proxy.sh {{ aws_instance_id }}" -o ServerAliveInterval=30 -o IdentitiesOnly=yes'

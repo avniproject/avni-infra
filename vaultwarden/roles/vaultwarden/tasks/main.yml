@@ -1,0 +1,209 @@
+---
+# Ubuntu's own packages only, so unattended-upgrades patches them. The vault image is pinned by digest.
+- name: Packages
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, nginx, certbot, python3-certbot-dns-route53, age, python3-boto3, unattended-upgrades]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Session Manager reaches sshd from inside the machine, so nothing needs it on other addresses. Ubuntu 24.04 starts
+# sshd from ssh.socket, which a systemd generator builds from ListenAddress; hence daemon-reload and a socket restart.
+- name: sshd on loopback only
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-loopback-only.conf
+    content: |
+      ListenAddress 127.0.0.1
+      ListenAddress ::1
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh socket
+
+- name: Whole sshd config still valid
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Move the listener now, not at the end of the play
+  ansible.builtin.meta: flush_handlers
+
+- name: Fresh connection, so the next check proves Session Manager still reaches sshd
+  ansible.builtin.meta: reset_connection
+
+- name: sshd listens on loopback only
+  ansible.builtin.shell: ss -Hltn 'sport = :22' | awk '{print $4}' | sort | tr '\n' ' '
+  register: sshd_listen
+  changed_when: false
+  failed_when: sshd_listen.stdout | trim != '127.0.0.1:22 [::1]:22'
+
+- name: Docker running
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: ["{{ vw_dir }}", "{{ vw_dir }}/data"]
+
+- name: Certificate (DNS method through Route 53, RSA key; the instance role may write only the challenge record)
+  ansible.builtin.command: >
+    certbot certonly --non-interactive --agree-tos --email {{ vw_certbot_email }}
+    --dns-route53 --key-type rsa --rsa-key-size 3072 -d {{ vw_hostname }}
+  args:
+    creates: "/etc/letsencrypt/live/{{ vw_hostname }}/fullchain.pem"
+
+- name: Renewal restarts the vault
+  ansible.builtin.template:
+    src: certbot-deploy-hook.sh.j2
+    dest: /etc/letsencrypt/renewal-hooks/deploy/vaultwarden.sh
+    mode: "0755"
+
+- name: Settings
+  ansible.builtin.template:
+    src: vaultwarden.env.j2
+    dest: "{{ vw_dir }}/vaultwarden.env"
+    mode: "0600"
+  no_log: true
+  notify: Restart vaultwarden
+
+# Settings saved from the admin page land in data/config.json and override vaultwarden.env, so this role's
+# settings would silently not apply (found 2 Dec 2026: one saved on 27 Nov). Moved aside on every run.
+- name: Admin-page settings file present?
+  ansible.builtin.stat:
+    path: "{{ vw_dir }}/data/config.json"
+  register: vw_saved_cfg
+
+- name: Admin-page settings file moved aside (kept beside it for undo)
+  ansible.builtin.command: >
+    mv {{ vw_dir }}/data/config.json {{ vw_dir }}/data/config.json.moved-{{ ansible_date_time.iso8601_basic_short }}
+  when: vw_saved_cfg.stat.exists
+  notify: Restart vaultwarden
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ vw_dir }}/compose.yml"
+    mode: "0600"
+  notify: Restart vaultwarden
+
+- name: Backup public key
+  ansible.builtin.copy:
+    content: "{{ vw_backup_age_recipient }}\n"
+    dest: "{{ vw_dir }}/backup.age.pub"
+    mode: "0600"
+
+- name: Backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: "{{ vw_dir }}/backup.sh"
+    mode: "0700"
+
+- name: Backup service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [vaultwarden-backup.service, vaultwarden-backup.timer]
+
+- name: Backup timer on
+  ansible.builtin.systemd:
+    name: vaultwarden-backup.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Log rotation
+  ansible.builtin.template:
+    src: logrotate.j2
+    dest: /etc/logrotate.d/vaultwarden
+    mode: "0644"
+
+- name: Vault running
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ vw_dir }}"
+  register: up
+  changed_when: "'Started' in up.stderr or 'Created' in up.stderr"
+
+# Public entry. nginx listens on the private address only, so it shares port 443 with the vault on 127.0.0.1.
+- name: No default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: nginx site for the vault
+  ansible.builtin.template:
+    src: nginx-vaultwarden.conf.j2
+    dest: /etc/nginx/sites-available/vaultwarden
+    mode: "0644"
+  notify: Reload nginx
+
+- name: nginx site enabled
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/vaultwarden
+    dest: /etc/nginx/sites-enabled/vaultwarden
+    state: link
+  notify: Reload nginx
+
+- name: nginx config valid
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: nginx running
+  ansible.builtin.systemd:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Certificate renewal timer on
+  ansible.builtin.systemd:
+    name: certbot.timer
+    state: started
+    enabled: true
+
+- name: Flush handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Public entry answers on the private address
+  ansible.builtin.command: >
+    curl -sS -o /dev/null -w '%{http_code}' --resolve {{ vw_hostname }}:443:{{ ansible_default_ipv4.address }}
+    https://{{ vw_hostname }}/api/config
+  register: pub_cfg
+  changed_when: false
+  retries: 6
+  delay: 5
+  until: pub_cfg.stdout == '200'
+
+- name: Admin page refused on the public entry
+  ansible.builtin.command: >
+    curl -sS -o /dev/null -w '%{http_code}' --resolve {{ vw_hostname }}:443:{{ ansible_default_ipv4.address }}
+    https://{{ vw_hostname }}/admin
+  register: pub_admin
+  changed_when: false
+  failed_when: pub_admin.stdout != '404'
+
+- name: Vault answers on 443 with the right version
+  ansible.builtin.uri:
+    url: "https://127.0.0.1/api/config"
+    validate_certs: false
+    return_content: true
+  register: cfg
+  retries: 12
+  delay: 5
+  until: cfg.status == 200
+
+- name: Server version
+  ansible.builtin.command: docker exec vaultwarden /vaultwarden --version
+  register: vwv
+  changed_when: false
+
+- name: Version is the pinned one
+  ansible.builtin.assert:
+    that: "'1.37.5' in vwv.stdout"
+    success_msg: "{{ vwv.stdout }}"

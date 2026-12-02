@@ -1,0 +1,39 @@
+# Managed by avni-infra vaultwarden role. The public entry to the team vault.
+# The internet reaches this on the server's private address. The vault itself listens on 127.0.0.1:443, where the
+# admin tunnel lands, so the admin page answers only through the tunnel: it is refused here.
+map $http_upgrade $vw_connection_upgrade {
+    default upgrade;
+    ''      "";
+}
+
+server {
+    listen {{ ansible_default_ipv4.address }}:443 ssl http2;
+    server_name {{ vw_hostname }};
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/{{ vw_hostname }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ vw_hostname }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    client_max_body_size 525M;
+    add_header Strict-Transport-Security "max-age=63072000" always;
+
+    location ~* ^/admin {
+        return 404;
+    }
+
+    location / {
+        proxy_pass https://127.0.0.1:443;
+        proxy_ssl_server_name on;
+        proxy_ssl_name {{ vw_hostname }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $vw_connection_upgrade;
+        proxy_read_timeout 300s;
+    }
+}

@@ -1,0 +1,16 @@
+---
+- name: Reload ssh socket
+  ansible.builtin.systemd:
+    name: ssh.socket
+    state: restarted
+    daemon_reload: true
+
+- name: Restart vaultwarden
+  ansible.builtin.command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ vw_dir }}"
+
+- name: Reload nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded

@@ -1,0 +1,30 @@
+---
+- name: Team vault on Vaultwarden
+  hosts: vaultwarden
+  become: true
+  vars_files:
+    - ../group_vars/all.yml
+    # Kept out of git (Himesh, 27 Nov 2026): pass -e vw_secrets_file=<path to the ansible-vault file outside the repo>.
+    - "{{ vw_secrets_file }}"
+  pre_tasks:
+    - name: Secrets file is given as an absolute path to an existing file outside the repository
+      ansible.builtin.assert:
+        that:
+          - vw_secrets_file is defined
+          - vw_secrets_file is abs
+          - vw_secrets_file is file
+          - not (vw_secrets_file | realpath).startswith((playbook_dir ~ '/../..') | realpath)
+        fail_msg: "pass -e vw_secrets_file=<absolute path to the ansible-vault file, outside this repository>"
+      delegate_to: localhost
+      run_once: true
+    - name: Required secrets are present
+      ansible.builtin.assert:
+        that:
+          - vw_admin_token_hash is match('^\$argon2id\$')
+          - vw_backup_age_recipient is match('^age1')
+          - "'REPLACE' not in (vw_admin_token_hash ~ vw_backup_age_recipient ~ (vw_sso_client_id | default('')) ~ (vw_sso_client_secret | default('')) ~ (vw_smtp_password | default('')))"
+          - not vw_sso_enabled or (vw_sso_client_id | default('') | length > 0 and vw_sso_client_secret | default('') | length > 0)
+        fail_msg: "secrets file incomplete"
+      no_log: true
+  roles:
+    - vaultwarden

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Nightly vault backup, managed by avni-infra. Database copy (vaultwarden backup), attachments, config.json
+# and rsa_key*, encrypted with age to a public key (private key sealed with Himesh and Om), put to S3.
+# The instance role can put objects only; it cannot read, list or delete them. A heartbeat metric marks
+# success; the alarm fires when a night has none.
+set -euo pipefail
+umask 077
+D={{ vw_dir }}/data
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+W=$(mktemp -d)
+trap 'rm -rf "$W"; rm -f "$D"/db_*.sqlite3' EXIT
+docker exec vaultwarden /vaultwarden backup >/dev/null
+DB=$(ls -t "$D"/db_*.sqlite3 | head -1)
+ITEMS=("$(basename "$DB")")
+for f in attachments config.json rsa_key.pem rsa_key.pub.pem; do [ -e "$D/$f" ] && ITEMS+=("$f"); done
+tar -C "$D" -czf "$W/vw.tgz" "${ITEMS[@]}"
+age -r "$(cat {{ vw_dir }}/backup.age.pub)" -o "$W/vw-$TS.tgz.age" "$W/vw.tgz"
+python3 - "$W/vw-$TS.tgz.age" "{{ vw_backup_bucket }}" "{{ vw_backup_prefix }}/vw-$TS.tgz.age" <<'PY'
+import sys, boto3
+f, bucket, key = sys.argv[1:4]
+boto3.client("s3", region_name="ap-south-1").upload_file(f, bucket, key, ExtraArgs={"ServerSideEncryption": "AES256"})
+boto3.client("cloudwatch", region_name="ap-south-1").put_metric_data(
+    Namespace="{{ vw_metric_namespace }}", MetricData=[{"MetricName": "BackupSucceeded", "Value": 1, "Unit": "Count"}])
+PY
+logger -t vaultwarden-backup "uploaded vw-$TS.tgz.age ({% raw %}${#ITEMS[@]}{% endraw %} items)"

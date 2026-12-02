@@ -1,0 +1,5 @@
+#!/bin/sh
+# After a certificate renewal: the vault and nginx both serve the certificate, so both pick up the new one.
+set -e
+cd {{ vw_dir }} && docker compose restart vaultwarden
+systemctl reload nginx

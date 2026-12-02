@@ -1,0 +1,8 @@
+[Unit]
+Description=Vaultwarden encrypted backup to S3
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ vw_dir }}/backup.sh

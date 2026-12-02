@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly Vaultwarden backup
+
+[Timer]
+OnCalendar=*-*-* {{ vw_backup_time }}:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

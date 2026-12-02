@@ -1,0 +1,6 @@
+# Phase A test values, never committed
+group_vars/test-secret-vars.yml
+*.retry
+# Real secrets never live here (Himesh, 27 Nov 2026); this catches a copy made by mistake
+*secret*
+!group_vars/secret-vars.yml.template

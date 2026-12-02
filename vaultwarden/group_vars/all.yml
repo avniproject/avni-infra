@@ -1,0 +1,29 @@
+---
+# Every value and its reason: avni-product-ops analysis/vaultwarden-team-vault/vaultwarden-team-vault.md
+vw_image: "vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f"
+vw_dir: /opt/vaultwarden
+vw_hostname: vault.avniproject.org
+# Public at https://vault.avniproject.org since 2 Dec 2026 (Himesh's call; Google sign-in with two-step only).
+# nginx takes the internet on the private address and refuses the admin page; the vault stays on 127.0.0.1:443,
+# where the admin tunnel (Avni-VaultTunnel-New, laptop port 8444) lands.
+vw_domain: "https://{{ vw_hostname }}"
+# Groups let access to collections be set by team rather than person by person (proposed 27 Nov, card #359).
+vw_org_groups_enabled: true
+# Nobody creates organisations: the one team organisation exists (2 Dec 2026, when the vault went public).
+vw_org_creators: "none"
+vw_smtp_from: avniplatform@samanvayfoundation.org
+vw_backup_bucket: avni-vault-backups
+vw_backup_prefix: vaultwarden
+vw_backup_time: "02:30"          # UTC, 08:00 IST
+vw_metric_namespace: Avni/Vault
+vw_certbot_email: avniplatform@samanvayfoundation.org
+
+# Google sign-in on since 27 Nov (Phase B1); password sign-in off since 2 Dec, when the vault went public.
+vw_sso_enabled: true
+vw_sso_only: true
+
+# Filled from the secrets file (Ansible vault in Phase B; a local test file in Phase A):
+#   vw_admin_token_hash      argon2id PHC string from `vaultwarden hash`
+#   vw_backup_age_recipient  age public key; the private key is sealed with Himesh and Om
+#   vw_sso_client_id, vw_sso_client_secret   Google OAuth client (Phase B)
+#   vw_smtp_password         Gmail app password for avniplatform@ (Phase B)
