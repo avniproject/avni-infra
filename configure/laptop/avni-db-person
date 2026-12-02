@@ -1,0 +1,99 @@
+#!/bin/bash
+# For admins. Personal database logins (no password; signed in through AWS, see docs/identity-center/db-logins.md).
+#
+#   avni-db-person add    <email> [prod|staging|prerelease ...]   create their read and _write logins (default: prod)
+#   avni-db-person lock   <email> [env ...]                       stop them signing in now, and end their connections
+#   avni-db-person unlock <email> [env ...]                       undo lock
+#   avni-db-person list   [env ...]                               personal logins and whether they can sign in
+#   AVNI_DB_PERSON_PRINT=1 avni-db-person ...                     print the SQL only, send nothing
+#
+# A joiner also needs the Identity Center group (ops-readcopy-tunnel; ops-prod-db-write only for a fix).
+# A leaver needs no database step: out of the group, AWS stops giving them tokens. lock is for "stop now".
+# Prerelease copies production's logins when it is rebuilt from a production snapshot.
+#
+# Runs as the AvniOpsAdmin sign-in (profile avni-admin). The SQL runs on that environment's app server through
+# Session Manager, as the app's database login read from the server's own config; no password leaves the server.
+set -euo pipefail
+REGION=ap-south-1
+PROFILE=${AVNI_ADMIN_PROFILE:-avni-admin}
+server() {
+  case $1 in
+    prod)       echo i-07df2679f68762a68 ;;
+    staging)    echo i-0879e9c88952968ea ;;
+    prerelease) echo i-0cdce9ae698eb3462 ;;
+    *) echo "avni-db-person: unknown environment '$1' (prod, staging, prerelease)" >&2; return 64 ;;
+  esac
+}
+usage() { sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
+
+cmd=${1:-}; [ -n "$cmd" ] || usage; shift
+case $cmd in
+  add|lock|unlock)
+    email=${1:-}; [ -n "$email" ] || usage; shift
+    printf '%s' "$email" | grep -Eq '^[a-z0-9][a-z0-9._-]*@samanvayfoundation\.org$' \
+      || { echo "avni-db-person: '$email' is not a lower-case samanvayfoundation.org address (the login must equal the AWS sign-in name)" >&2; exit 64; } ;;
+  list) email= ;;
+  *) usage ;;
+esac
+[ $# -gt 0 ] || set -- prod
+
+guard="do \$\$ begin if current_user <> 'openchs' or pg_is_in_recovery() then raise exception 'run as openchs on the primary'; end if; end \$\$;"
+check="select rolname as login, rolcanlogin as can_sign_in, rolbypassrls as sees_all_orgs,
+  array(select g.rolname from pg_auth_members a join pg_roles g on g.oid = a.roleid where a.member = r.oid order by 1) as roles
+from pg_roles r where rolname like '%@samanvayfoundation.org%' ${email:+and rolname in ('$email', '${email}_write')} order by 1;"
+case $cmd in
+  add) sql="begin;
+$guard
+do \$\$
+declare r text; w text;
+begin
+  for r, w in select * from (values ('$email', 'read'), ('${email}_write', 'write')) v loop
+    if not exists (select from pg_roles where rolname = r) then execute format('create role %I login bypassrls', r); end if;
+    execute format('alter role %I login bypassrls', r);
+    execute format('grant rds_iam, pg_read_all_data to %I', r);
+    if w = 'write' then execute format('grant pg_write_all_data to %I', r); end if;
+    execute format('alter role %I set idle_session_timeout = %L', r, '15min');
+    execute format('alter role %I set idle_in_transaction_session_timeout = %L', r, '5min');
+  end loop;
+end \$\$;
+commit;
+$check" ;;
+  lock) sql="$guard
+alter role \"$email\" nologin;
+alter role \"${email}_write\" nologin;
+select count(pg_terminate_backend(pid)) as connections_ended from pg_stat_activity where usename in ('$email', '${email}_write');
+$check" ;;
+  unlock) sql="$guard
+alter role \"$email\" login;
+alter role \"${email}_write\" login;
+$check" ;;
+  list) sql="$check" ;;
+esac
+
+if [ -n "${AVNI_DB_PERSON_PRINT:-}" ]; then printf '%s\n' "$sql"; exit 0; fi   # show the SQL, send nothing
+
+remote='set -uo pipefail
+set -a; . /etc/avni_server_appserver.conf; set +a
+DB=${OPENCHS_DATABASE_URL##*/}; DB=${DB%%\?*}
+PGPASSWORD="$OPENCHS_DATABASE_PASSWORD" PGSSLMODE=require psql -h "$OPENCHS_DATABASE_HOST" -p "${OPENCHS_DATABASE_PORT:-5432}" \
+  -U "$OPENCHS_DATABASE_USER" -d "$DB" -X -P pager=off -v ON_ERROR_STOP=1 -q -f /tmp/avni-db-person.sql 2>&1 | grep -v -i password'
+S=$(printf '%s\n' "$remote" | base64 | tr -d '\n'); Q=$(printf '%s\n' "$sql" | base64 | tr -d '\n')
+
+aws sts get-caller-identity --profile "$PROFILE" >/dev/null 2>&1 || aws sso login --profile "$PROFILE" >&2
+rc=0
+for env in "$@"; do
+  id=$(server "$env") || exit 64
+  cid=$(aws ssm send-command --profile "$PROFILE" --region $REGION --instance-ids "$id" --document-name AWS-RunShellScript \
+    --comment "avni-db-person $cmd ${email:-}" \
+    --parameters "commands=[\"echo $Q | base64 -d > /tmp/avni-db-person.sql && echo $S | base64 -d > /tmp/avni-db-person.sh && bash /tmp/avni-db-person.sh; rm -f /tmp/avni-db-person.sql /tmp/avni-db-person.sh\"]" \
+    --query Command.CommandId --output text)
+  for _ in $(seq 1 30); do
+    st=$(aws ssm get-command-invocation --profile "$PROFILE" --region $REGION --command-id "$cid" --instance-id "$id" --query Status --output text 2>/dev/null || echo Pending)
+    case $st in Pending|InProgress|Delayed) sleep 2 ;; *) break ;; esac
+  done
+  echo "== $env: $cmd ${email:-} ($st)"
+  out=$(aws ssm get-command-invocation --profile "$PROFILE" --region $REGION --command-id "$cid" --instance-id "$id" --query StandardOutputContent --output text)
+  printf '%s\n' "$out"
+  if [ "$st" != Success ] || printf '%s' "$out" | grep -q -E 'ERROR|FATAL'; then rc=1; fi
+done
+exit $rc

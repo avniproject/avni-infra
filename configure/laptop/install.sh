@@ -60,7 +60,7 @@ case ":$PATH:" in *":$BIN:"*) ;; *) say "Add $BIN to your PATH to use avni-db (e
 say ""
 say "Done. Daily:"
 say "  ssh avni-staging                    (a browser tab opens to sign in when needed)"
-say "  avni-db up readcopy                 (production read copy on localhost:15432)"
+say "  avni-db up readcopy                 (production read copy on localhost:15432, as yourself: IntelliJ/DBeaver authentication pgpass, user your work email)"
 say "  avni-db status | avni-db down"
 say "  avni-vault                          (team vault on https://vault.avniproject.org:8444; avni-vault down to close)"
 say "  avni-logs etl | avni-logs int       (prod ETL or integration log, with the AvniProdIntLogs tile)"

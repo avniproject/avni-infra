@@ -24,11 +24,11 @@ The fix itself follows the data fix flow in avni-support-ops: someone other than
 
 1. Run the laptop kit once if you have not: `sh configure/laptop/install.sh`. It adds the profiles for the write tiles.
 2. `avni-db up prod-write` (or `staging-write`, `prerelease-write`). A browser tab opens to sign in when needed.
-3. Connect your database tool to `localhost` on the port above, database `openchs`, with the organisation's own database login, or the main login when the fix needs it. The main login is the database's administrator login. The passwords are in the team vault.
+3. Connect your database tool to `localhost` on the port above, database `openchs`, as your own write login: your work email followed by `_write`, authentication **pgpass**, no password (`db-logins.md`). Only a fix that must run as the organisation itself uses the organisation's own database login, from the team vault. The main login is for admins, for platform upgrades.
 4. Run the reviewed script.
 5. `avni-db down prod-write` when done.
 
-A tunnel closes after an hour with nothing passing through it, and after 8 hours in any case. Sign-in on the production tile lasts 4 hours, the others 8.
+A tunnel closes after an hour with nothing passing through it, and after 8 hours in any case. Sign-in on the production tile lasts 1 hour, the others 8. Your login is closed by the database after 15 minutes idle; reconnect, nothing to type.
 
 ## For admins: giving and taking away
 
@@ -37,7 +37,7 @@ Giving: IAM Identity Center → Groups → the group → **Add users** → the p
 Taking away, on the end date, both steps:
 
 1. Groups → the group → select the person → **Remove**.
-2. Close any tunnel they still have open. Removing someone from the group does not close it, and a sign-in they made before removal keeps working for up to 4 hours on production and 8 on the others.
+2. Close any tunnel they still have open. Removing someone from the group does not close it, and a sign-in they made before removal keeps working for up to 1 hour on production and 8 on the others. To stop their database login at once: `configure/laptop/avni-db-person lock <email>`.
 
 ```
 aws ssm describe-sessions --region ap-south-1 --state Active \
@@ -50,7 +50,7 @@ Use `Avni-StagingDbWriteTunnel` or `Avni-PrereleaseDbWriteTunnel` for the others
 ## What this does not do
 
 - The database passwords do not change after a fix. Someone given a tunnel once still knows them; without the tile they cannot reach the database from a laptop.
-- The database does not record who ran what, since people share the database logins. AWS records who opened which tunnel and when.
+- With your own write login, the database records every connection under your name. With an organisation's login it does not; AWS records only who opened which tunnel and when.
 - People with a server tile (AvniServersNonProd, AvniServersProd) can already reach these databases through it.
 
 ## How it is built

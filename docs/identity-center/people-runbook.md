@@ -52,6 +52,7 @@ Read-only is for testers: logs, metrics, read-only database credentials and the 
 4. If they will use the CLI, SSH or a database, give them read access to the GitHub repository `TANUH-AI/tanuh-samanvay-infra`, which has the profiles and scripts.
 5. Send them the "First sign-in" section below. The invitation email from AWS is valid for 7 days. If it expires: Users → the user → **Reset password** → send an email.
 6. After they sign in, the user page shows MFA devices: 1.
+7. Samanvay staff given `ops-readcopy-tunnel`: create their personal database logins with `configure/laptop/avni-db-person add <email>` (`db-logins.md`). The email must be exactly their Identity Center username.
 
 ## Change a person's role
 
@@ -81,6 +82,8 @@ When they leave the group, or leave altogether, check IAM in `tanuh-staging` for
 1. Users → the user → **Groups** → note their groups, for the record of who had what.
 2. Users → the user → **Active sessions** → select all → **End sessions** → type `confirm`. Do this before deleting: once the user is deleted, the console can no longer end their sessions.
 3. Users → select the user → **Delete user**.
+
+Their personal database logins need no step: without the groups, AWS gives them no token. To stop a database session at once: `configure/laptop/avni-db-person lock <email>`.
 
 Deleting a user also removes their group memberships and MFA devices. Ending their sessions signs them out of the access portal and the CLI, so they can't get new credentials. **Credentials they already got for an account keep working until they expire**, which is up to 8 hours, or 4 for Admin. For a normal departure, that is acceptable.
 
