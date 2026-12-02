@@ -114,12 +114,12 @@ def m(card_key):
 
 
 dashcards = [
-    {"id": -1, "card_id": None, "row": 0, "col": 0, "size_x": 24, "size_y": 12, "parameter_mappings": [],
+    {"id": -1, "card_id": None, "row": 27, "col": 0, "size_x": 24, "size_y": 12, "parameter_mappings": [],
      "visualization_settings": {"virtual_card": {"name": None, "display": "text", "visualization_settings": {},
                                                  "dataset_query": {}, "archived": False}, "text": TEXT}},
-    {"id": -2, "card_id": C["orgs"], "row": 12, "col": 0, "size_x": 24, "size_y": 8, "parameter_mappings": m("orgs"), "visualization_settings": {}},
-    {"id": -3, "card_id": C["at_risk"], "row": 20, "col": 0, "size_x": 24, "size_y": 9, "parameter_mappings": m("at_risk"), "visualization_settings": {}},
-    {"id": -4, "card_id": C["all_users"], "row": 29, "col": 0, "size_x": 24, "size_y": 10, "parameter_mappings": m("all_users"), "visualization_settings": {}},
+    {"id": -2, "card_id": C["orgs"], "row": 0, "col": 0, "size_x": 24, "size_y": 8, "parameter_mappings": m("orgs"), "visualization_settings": {}},
+    {"id": -3, "card_id": C["at_risk"], "row": 8, "col": 0, "size_x": 24, "size_y": 9, "parameter_mappings": m("at_risk"), "visualization_settings": {}},
+    {"id": -4, "card_id": C["all_users"], "row": 17, "col": 0, "size_x": 24, "size_y": 10, "parameter_mappings": m("all_users"), "visualization_settings": {}},
 ]
 call("PUT", f"/dashboard/{did}", {"parameters": [p_org], "dashcards": dashcards,
                                   "description": "Realm users whose phones may lack room for the SQLite copy."})
