@@ -1,0 +1,47 @@
+#!/bin/sh
+# avni-vault [up|down|status]   Opens the new team vault on https://vault.avniproject.org:8444
+# up (default): signs in to AWS if needed, starts the tunnel in the background, opens the browser.
+set -eu
+PROFILE=avni-vault
+REGION=ap-south-1
+TARGET=i-0ad4488015c2f6105
+DOC=Avni-VaultTunnel-New
+PORT=8444
+URL="https://vault.avniproject.org:$PORT"
+LOG="${TMPDIR:-/tmp}/avni-vault.log"
+
+browse() { if command -v open >/dev/null 2>&1; then open "$URL"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1; else echo "Open $URL in your browser"; fi; }
+listener() { lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true; }
+
+up() {
+  grep -q "vault.avniproject.org" /etc/hosts || {
+    echo "Missing hosts line. Run: echo '127.0.0.1 vault.avniproject.org' | sudo tee -a /etc/hosts" >&2; exit 1; }
+  if [ -n "$(listener)" ]; then
+    if ps -o command= -p "$(listener | head -1)" | grep -q "$TARGET"; then
+      echo "vault: already up on $URL"; browse; return 0
+    fi
+    echo "vault: port $PORT is held by another tunnel (old vault?); stopping it"; kill $(listener); sleep 1
+  fi
+  aws sts get-caller-identity --profile "$PROFILE" >/dev/null 2>&1 || aws sso login --profile "$PROFILE"
+  nohup aws ssm start-session --profile "$PROFILE" --region "$REGION" --target "$TARGET" \
+    --document-name "$DOC" --parameters "localPortNumber=$PORT" >"$LOG" 2>&1 &
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if [ -n "$(listener)" ]; then echo "vault: up on $URL"; browse; return 0; fi
+    sleep 1
+  done
+  echo "vault: did not come up:" >&2; tail -3 "$LOG" >&2; exit 1
+}
+
+down() {
+  pids=$(listener)
+  if [ -n "$pids" ]; then kill $pids; echo "vault: stopped"; else echo "vault: not running"; fi
+}
+
+status() {
+  if [ -n "$(listener)" ]; then echo "vault: UP on $URL"; else echo "vault: down"; fi
+}
+
+case "${1:-up}" in
+  up|down|status) "${1:-up}" ;;
+  *) echo "usage: avni-vault [up|down|status]" >&2; exit 64 ;;
+esac
