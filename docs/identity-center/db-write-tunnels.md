@@ -32,12 +32,18 @@ A tunnel closes after an hour with nothing passing through it, and after 8 hours
 
 ## For admins: giving and taking away
 
-Giving: IAM Identity Center → Groups → the group → **Add users** → the person. Tell them the end date.
+Giving, after the fix has been through the review flow:
 
-Taking away, on the end date, both steps:
+```
+avni-product-ops/analysis/infra-hardening-nov-2026/backups/db-write-expiry/grant-write.sh <email> <prod|staging|prerelease> [24h]
+```
 
-1. Groups → the group → select the person → **Remove**.
-2. Close any tunnel they still have open. Removing someone from the group does not close it, and a sign-in they made before removal keeps working for up to 1 hour on production and 8 on the others. To stop their database login at once: `configure/laptop/avni-db-person lock <email>`.
+It adds the person to the write group and books their removal, 24 hours later unless you give another length such as `4h`. The booking deletes itself once it has run. If the booking fails, the script takes the person out again. Nothing reports a removal that fails later, so check the group is empty after the end time.
+
+Ending it early, both steps:
+
+1. Groups → the group → select the person → **Remove**. Then delete their `db-write-expiry-*` schedule in EventBridge Scheduler (Mumbai).
+2. Close any tunnel they still have open. Neither an early removal nor the booked one closes it, and a sign-in they made before removal keeps working for up to 1 hour on production and 8 on the others. To stop their database login at once: `configure/laptop/avni-db-person lock <email>`.
 
 ```
 aws ssm describe-sessions --region ap-south-1 --state Active \
