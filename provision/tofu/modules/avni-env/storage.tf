@@ -72,6 +72,32 @@ resource "aws_s3_bucket_public_access_block" "media" {
   restrict_public_buckets = true
 }
 
+# CORS, only when an environment asks for it. Empty media_cors_rules means no
+# configuration at all, which is what every client except a direct-to-S3 web
+# app needs; see the variable's description for why.
+#
+# PRODUCTION IS NOT MANAGED HERE. prod-user-media predates this module, and its
+# CORS rule (the Tanuh web apps, December 2026) was applied with
+# `aws s3api put-bucket-cors`. Keep the two in step by hand until production
+# is provisioned through this module.
+resource "aws_s3_bucket_cors_configuration" "media" {
+  count = var.enable_media_bucket && length(var.media_cors_rules) > 0 ? 1 : 0
+
+  bucket = aws_s3_bucket.media[0].id
+
+  dynamic "cors_rule" {
+    for_each = var.media_cors_rules
+    content {
+      id              = cors_rule.value.id
+      allowed_origins = cors_rule.value.allowed_origins
+      allowed_methods = cors_rule.value.allowed_methods
+      allowed_headers = cors_rule.value.allowed_headers
+      expose_headers  = cors_rule.value.expose_headers
+      max_age_seconds = cors_rule.value.max_age_seconds
+    }
+  }
+}
+
 # ---------------------------------------------------------------------------
 # S3 access for avni-server
 #

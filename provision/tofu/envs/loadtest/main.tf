@@ -38,6 +38,9 @@ module "avni_env" {
   # Through state for the reason above.
   injector_instance_class = var.injector_instance_class
 
+  # Empty unless a web app here uploads to S3 directly; see the module variable.
+  media_cors_rules = var.media_cors_rules
+
   # ETL host off: testing under concurrent ETL load is deferred.
   #
   # This is a deliberate deviation, not a saving, and it is worth being precise

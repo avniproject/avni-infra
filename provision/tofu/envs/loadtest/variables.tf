@@ -74,3 +74,16 @@ variable "db_instance_class" {
   type        = string
   default     = "db.m6g.large"
 }
+
+variable "media_cors_rules" {
+  description = "CORS rules for the media bucket; see the module variable of the same name. Empty, the default, means no CORS configuration, which is all a load test needs."
+  type = list(object({
+    id              = optional(string)
+    allowed_origins = list(string)
+    allowed_methods = list(string)
+    allowed_headers = optional(list(string), [])
+    expose_headers  = optional(list(string), [])
+    max_age_seconds = optional(number)
+  }))
+  default = []
+}

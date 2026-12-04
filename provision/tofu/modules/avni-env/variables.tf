@@ -323,6 +323,59 @@ variable "enable_media_bucket" {
   default     = true
 }
 
+variable "media_cors_rules" {
+  description = <<-EOT
+    CORS rules for the media bucket, for web apps that read or write media
+    straight to S3 with presigned URLs instead of going through avni-server.
+    Defaults EMPTY, which means no CORS configuration at all -- what
+    production's media bucket had until December 2026, and all the Android
+    app, the Data Entry App and the media viewer need: the app is not a
+    browser, and the two web apps either upload through avni-server or only
+    show signed URLs in <img>/<video> tags, which CORS does not govern.
+
+    A rule grants no access. Every request still needs a presigned URL, which
+    only avni-server issues, scoped to the caller's organisation folder. A
+    rule only lets a page on a listed origin read S3's response.
+
+    Origins are scheme and host only: "https://uat-tanuh.avniproject.org",
+    never "https://uat-tanuh.avniproject.org/". Browsers send the origin
+    without a path and S3 matches it exactly, so a trailing slash silently
+    matches nothing. Wildcards are refused.
+
+    Do not list localhost origins on a bucket that holds real beneficiary
+    media. Local testing belongs on a non-production bucket, or behind a dev
+    server proxy that needs no CORS (context/ai-and-data-access.md in
+    avni-product-ops).
+  EOT
+  type = list(object({
+    id              = optional(string)
+    allowed_origins = list(string)
+    allowed_methods = list(string)
+    allowed_headers = optional(list(string), [])
+    expose_headers  = optional(list(string), [])
+    max_age_seconds = optional(number)
+  }))
+  default = []
+
+  validation {
+    condition = alltrue(flatten([
+      for rule in var.media_cors_rules : [
+        for origin in rule.allowed_origins : can(regex("^https?://[^/*]+$", origin))
+      ]
+    ]))
+    error_message = "Each origin must be scheme and host only, with no path, no trailing slash and no wildcard, e.g. \"https://uat-tanuh.avniproject.org\"."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for rule in var.media_cors_rules : [
+        for method in rule.allowed_methods : contains(["GET", "PUT", "HEAD", "POST", "DELETE"], method)
+      ]
+    ]))
+    error_message = "allowed_methods may only contain GET, PUT, HEAD, POST and DELETE."
+  }
+}
+
 variable "enable_cognito" {
   description = <<-EOT
     Create a Cognito pool. Defaults OFF, so the environment starts closed and
