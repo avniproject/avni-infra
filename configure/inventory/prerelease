@@ -1,24 +1,23 @@
 [webservers]
-int-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0a357dbb9e5a91ca2
+int-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0a357dbb9e5a91ca2
 
 [avniservers]
-ssh.prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0cdce9ae698eb3462
+ssh.prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0cdce9ae698eb3462
 
 [aiservers]
-ssh.prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0cdce9ae698eb3462
+ssh.prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0cdce9ae698eb3462
 
 [etlservers]
-int-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0a357dbb9e5a91ca2
+int-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0a357dbb9e5a91ca2
 
 [keycloak_server]
-keycloak-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem
+keycloak-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22
 
 [minio_server]
-minio-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem
+minio-prerelease.avniproject.org ansible_user=ubuntu ansible_port=22
 
 # Hosts reached over AWS Session Manager: no inbound port 22 from the internet.
-# ssm-ssh-proxy.sh opens the session; the key above (or CircleCI's throwaway key)
-# still signs the SSH login. Run from configure/ so playbook_dir resolves.
+# ssm-ssh-proxy.sh opens the session and pushes the SSH key with Instance Connect. Run from configure/ so playbook_dir resolves.
 [ssm_proxied:children]
 webservers
 avniservers
@@ -27,3 +26,9 @@ etlservers
 
 [ssm_proxied:vars]
 ansible_ssh_common_args='-o ProxyCommand="{{ playbook_dir }}/scripts/ssm-ssh-proxy.sh {{ aws_instance_id }}" -o ServerAliveInterval=30'
+
+# Each person's own key (~/.ssh/avni-ssm, made by configure/laptop/install.sh), pushed for
+# 60 seconds per connection by ssm-ssh-proxy.sh. CircleCI loads its throwaway key into
+# ssh-agent, so a missing file here falls through to the agent. AVNI_SSH_KEY overrides.
+[all:vars]
+ansible_ssh_private_key_file={{ lookup('env', 'AVNI_SSH_KEY') | default('~/.ssh/avni-ssm', true) }}

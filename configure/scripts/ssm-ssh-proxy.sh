@@ -6,10 +6,10 @@
 #
 # Authorisation is IAM: ssm:StartSession on the instance with AWS-StartSSHSession.
 # The SSH key is then checked by the server as usual:
-#   - laptops use the key in the inventory (the shared infra key, kept inside AWS);
-#   - CircleCI makes a throwaway key and sets AVNI_SSH_PUBKEY; it is pushed with
-#     EC2 Instance Connect on every connection, so its 60-second life never
-#     runs out mid-play.
+#   - laptops use each person's own key, ~/.ssh/avni-ssm, from configure/laptop/install.sh;
+#   - CircleCI makes a throwaway key at /tmp/temp_rsa_key or sets AVNI_SSH_PUBKEY.
+# Either is pushed with EC2 Instance Connect on every connection, so its
+# 60-second life never runs out mid-play.
 #
 # stdout carries the SSH stream: nothing else may be written to it.
 set -euo pipefail
@@ -21,7 +21,9 @@ if [ -z "$INSTANCE_ID" ]; then
 fi
 REGION="${AVNI_AWS_REGION:-ap-south-1}"
 OS_USER="${AVNI_SSH_USER:-ubuntu}"
-PUBKEY="${AVNI_SSH_PUBKEY:-/tmp/temp_rsa_key.pub}"
+if [ -n "${AVNI_SSH_PUBKEY:-}" ]; then PUBKEY="$AVNI_SSH_PUBKEY"
+elif [ -f /tmp/temp_rsa_key.pub ]; then PUBKEY=/tmp/temp_rsa_key.pub
+else PUBKEY="$HOME/.ssh/avni-ssm.pub"; fi
 SSMP_DIR="${AVNI_SSMP_DIR:-/tmp/ssmp}"
 SSMP_BIN="$SSMP_DIR/usr/local/sessionmanagerplugin/bin"
 SSMP_URL="https://s3.amazonaws.com/session-manager-downloads/plugin/1.2.896.0/ubuntu_64bit/session-manager-plugin.deb"

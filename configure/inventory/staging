@@ -1,30 +1,29 @@
 [webservers]
-int-staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-029f9587b33d91f35
+int-staging.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-029f9587b33d91f35
 
 [avniservers]
-ssh.staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0879e9c88952968ea
+ssh.staging.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0879e9c88952968ea
 
 [aiservers]
-ssh.staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0879e9c88952968ea
+ssh.staging.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0879e9c88952968ea
 
 [snapshotservers]
-ssh.staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-0879e9c88952968ea
+ssh.staging.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0879e9c88952968ea
 
 [etlservers]
-int-staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem aws_instance_id=i-029f9587b33d91f35
+int-staging.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-029f9587b33d91f35
 
 [keycloak_server]
-keycloak-staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem
+keycloak-staging.avniproject.org ansible_user=ubuntu ansible_port=22
 
 [minio_server]
-minio-staging.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem
+minio-staging.avniproject.org ansible_user=ubuntu ansible_port=22
 
 [metabase_server]
-ssh.reporting-metabase-green.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/openchs-infra.pem
+ssh.reporting-metabase-green.avniproject.org ansible_user=ubuntu ansible_port=22
 
 # Hosts reached over AWS Session Manager: no inbound port 22 from the internet.
-# ssm-ssh-proxy.sh opens the session; the key above (or CircleCI's throwaway key)
-# still signs the SSH login. Run from configure/ so playbook_dir resolves.
+# ssm-ssh-proxy.sh opens the session and pushes the SSH key with Instance Connect. Run from configure/ so playbook_dir resolves.
 [ssm_proxied:children]
 webservers
 avniservers
@@ -34,3 +33,9 @@ etlservers
 
 [ssm_proxied:vars]
 ansible_ssh_common_args='-o ProxyCommand="{{ playbook_dir }}/scripts/ssm-ssh-proxy.sh {{ aws_instance_id }}" -o ServerAliveInterval=30'
+
+# Each person's own key (~/.ssh/avni-ssm, made by configure/laptop/install.sh), pushed for
+# 60 seconds per connection by ssm-ssh-proxy.sh. CircleCI loads its throwaway key into
+# ssh-agent, so a missing file here falls through to the agent. AVNI_SSH_KEY overrides.
+[all:vars]
+ansible_ssh_private_key_file={{ lookup('env', 'AVNI_SSH_KEY') | default('~/.ssh/avni-ssm', true) }}
