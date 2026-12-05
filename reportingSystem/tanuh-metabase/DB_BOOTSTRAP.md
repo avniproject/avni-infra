@@ -32,7 +32,7 @@ There is **no Makefile target** that runs these commands. There **must not be**.
 SSH into the Tanuh EC2 first. The RDS is unreachable from your laptop.
 
 ```bash
-ssh -i ~/.ssh/openchs-infra.pem ubuntu@ssh.tanuh-reporting.avniproject.org
+ssh tanuh   # laptop kit, configure/laptop/README.md
 ```
 
 On the EC2, install psql if needed and connect:

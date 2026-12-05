@@ -33,7 +33,7 @@ Wires the Tanuh EC2 behind the existing `reporting-alb` (Application Load Balanc
 - `aws` CLI v2 configured with admin-equivalent permissions in the avni AWS account.
 - `jq`, `envsubst` (part of `gettext`) installed locally.
 - The reporting VPC (CIDR `172.10.0.0/16`) and the `reportingsubneta` subnet already exist (provisioned by `provision/reporting/networking.tf` historically).
-- The EC2 SSH key pair `openchs-infra` exists in `ap-south-1`, and the private key is at `~/.ssh/openchs-infra.pem`.
+- The EC2 SSH key pair `openchs-infra` exists in `ap-south-1`. It is kept for emergencies only and is not on any server's authorized keys; day-to-day access is the laptop kit (`configure/laptop/README.md`), through Session Manager with your own key.
 
 ## Running
 

@@ -6,9 +6,11 @@
 
 1. Stop superset service. copy superset db into your local and take backup
 
+Connect with the laptop kit (`configure/laptop/README.md`), which goes through Session Manager with your own key. The production Superset server is `i-0a673a41eb78607ad`.
+
 ```shell
-scp -i ~/.ssh/openchs-infra.pem  ubuntu@reporting-superset.avniproject.org:/home/superset/.superset/superset.db .
-scp -i ~/.ssh/openchs-infra.pem  ubuntu@reporting-superset.avniproject.org:/home/superset/superset_config.py . 
+scp -o ProxyCommand="~/.ssh/avni-ssm-proxy.sh avni-prod i-0a673a41eb78607ad %r" -i ~/.ssh/avni-ssm ubuntu@reporting-superset:/home/superset/.superset/superset.db .
+scp -o ProxyCommand="~/.ssh/avni-ssm-proxy.sh avni-prod i-0a673a41eb78607ad %r" -i ~/.ssh/avni-ssm ubuntu@reporting-superset:/home/superset/superset_config.py .
 ```
 ---
 
@@ -58,7 +60,7 @@ superset db upgrade
 4. change source & destination in [/assets/pgloaderdataonly.conf](https://github.com/avniproject/avni-infra/blob/master/reportingSystem/superset/assets/pgloaderdataonly.conf) tunnel the postgres db and transfer the data.
 ```shell
 ## change as per environment
-ssh -o ConnectTimeout=30 -N  -L 5433:prereleasedb.avniproject.org:5432 ubuntu@ssh.prerelease.avniproject.org -i ~/.ssh/openchs-infra.pem
+ssh -o ConnectTimeout=30 -N -L 5433:prereleasedb.avniproject.org:5432 avni-prerelease
 ## go to second windoow
 pgloader pgloaderdataonly.conf | tee db_transfer.txt
 ```

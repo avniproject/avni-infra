@@ -24,7 +24,7 @@ target that runs this DDL, and there must not be.
 - `sslmode=require` on every connection.
 
 ```bash
-ssh -i ~/.ssh/openchs-infra.pem ubuntu@ssh.tanuh-reporting.avniproject.org
+ssh tanuh   # laptop kit, configure/laptop/README.md
 sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 export PGHOST=proddb02.cnwnxgm8rsnb.ap-south-1.rds.amazonaws.com
 export PGUSER=<master> PGDATABASE=postgres PGSSLMODE=require
