@@ -9,7 +9,8 @@
 # readcopy, prod-write and staging-write sign you in to the database as yourself,
 # with no password: while the tunnel is up, a 15-minute token for your own login
 # (your work email; write tunnels add _write) is kept in ~/.pgpass for that port
-# and renewed. In IntelliJ or DBeaver choose authentication "pgpass".
+# and renewed, for both the openchs and avni_int databases. In IntelliJ or DBeaver
+# choose authentication "pgpass".
 set -eu
 REGION=ap-south-1
 FWD=AWS-StartPortForwardingSessionToRemoteHost
@@ -40,8 +41,10 @@ ours() {
   return 1
 }
 
-# ~/.pgpass: one line per port and login, written through a temp file under a lock; other lines kept.
-pgpass_set() {   # port login [token]; no token = remove the line
+# ~/.pgpass: one line per port, database and login, written through a temp file under a lock; other lines kept.
+# The token is not tied to a database, so the same one serves the Avni database and the integration service's.
+PGPASS_DBS="openchs avni_int"
+pgpass_set() {   # port login [token]; no token = remove the lines
   f="$HOME/.pgpass"; lock="$f.avni-db-lock"; n=0
   until mkdir "$lock" 2>/dev/null; do
     n=$((n + 1)); [ $n -lt 20 ] || { rmdir "$lock" 2>/dev/null || true; n=0; }; sleep 1
@@ -50,9 +53,12 @@ pgpass_set() {   # port login [token]; no token = remove the line
   tmp=$(mktemp "$f.XXXXXX"); chmod 600 "$tmp"
   {
     if [ -n "${3:-}" ]; then
-      printf 'localhost:%s:openchs:%s:%s\n' "$1" "$2" "$(printf '%s' "$3" | sed -e 's/\\/\\\\/g' -e 's/:/\\:/g')"
+      esc=$(printf '%s' "$3" | sed -e 's/\\/\\\\/g' -e 's/:/\\:/g')
+      for db in $PGPASS_DBS; do printf 'localhost:%s:%s:%s:%s\n' "$1" "$db" "$2" "$esc"; done
     fi
-    awk -v p="localhost:$1:openchs:$2:" 'index($0, p) != 1' "$f"
+    awk -v port="$1" -v login="$2" -v dbs="$PGPASS_DBS" '
+      BEGIN { n = split(dbs, d, " ") }
+      { for (i = 1; i <= n; i++) if (index($0, "localhost:" port ":" d[i] ":" login ":") == 1) next; print }' "$f"
   } > "$tmp" && mv "$tmp" "$f"
   rmdir "$lock" 2>/dev/null || true
 }

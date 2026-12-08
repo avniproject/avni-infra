@@ -24,7 +24,7 @@ The fix itself follows the data fix flow in avni-support-ops: someone other than
 
 1. Run the laptop kit once if you have not: `sh configure/laptop/install.sh`. It adds the profiles for the write tiles.
 2. `avni-db up prod-write` (or `staging-write`, `prerelease-write`). A browser tab opens to sign in when needed.
-3. Connect your database tool to `localhost` on the port above, database `openchs`, as your own write login: your work email followed by `_write`, authentication **pgpass**, no password (`db-logins.md`). Only a fix that must run as the organisation itself uses the organisation's own database login, from the team vault. The main login is for admins, for platform upgrades.
+3. Connect your database tool to `localhost` on the port above, database `openchs` (or `avni_int` for the integration service's database on production), as your own write login: your work email followed by `_write`, authentication **pgpass**, no password (`db-logins.md`). Only a fix that must run as the organisation itself uses the organisation's own database login, from the team vault. The main login is for admins, for platform upgrades.
 4. Run the reviewed script.
 5. `avni-db down prod-write` when done.
 
