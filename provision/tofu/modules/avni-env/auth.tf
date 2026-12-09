@@ -45,6 +45,10 @@ resource "aws_cognito_user_pool" "this" {
     for_each = [
       "organisationId", "organisationName", "catchmentId",
       "isUser", "isAdmin", "isOrganisationAdmin",
+      # Set on every user avni-server creates (CognitoIdpService) and read back from the token
+      # (CognitoAuthServiceImpl); without it, creating a user through Avni fails. Added in place --
+      # Cognito allows adding custom attributes to a pool, never removing them.
+      "userUUID",
     ]
     content {
       name                = schema.value
