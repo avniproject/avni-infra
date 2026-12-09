@@ -1,0 +1,72 @@
+# ---------------------------------------------------------------------------
+# VAPT environment
+#
+# A production-like Avni for a third party's vulnerability assessment and penetration test, in the
+# load-test account (936573213727) beside the load-test environment, with its own VPC. Requested
+# 9 Dec 2026; expected to run about a month and then be destroyed.
+#
+# What it simulates is production *from the outside*: public on 443 (80 redirects), the same WAF rate
+# rule, avni-server serving avni-webapp, Cognito sign-in, and Metabase, Tanuh's Superset and
+# tanuh-webapp at their own hostnames. Versions match production. What it does not simulate is
+# production's size or data: small burstable instances, no data until someone creates it, and the
+# data-quality service (DQS) behind tanuh-webapp is left unconnected.
+#
+# Before the first apply:
+#   AVNI_ENVIRONMENT=vapt provision/scripts/bootstrap-env-bucket.sh
+#   AVNI_ZONE_NAME=vapt.avniproject.org provision/scripts/bootstrap-dns-zone.sh
+#   ...then delegate vapt.avniproject.org from avniproject.org in the PRODUCTION account (NS records),
+#   or the certificate cannot validate.
+# ---------------------------------------------------------------------------
+
+module "avni_env" {
+  source = "../../modules/avni-env"
+
+  environment = "vapt"
+  zone_name   = "vapt.avniproject.org"
+  # Distinct from load-test's 10.60.0.0/16. Nothing peers, so this is for clarity, not necessity.
+  vpc_cidr = "10.61.0.0/16"
+
+  # Production-like from outside: open on 443, 80 redirected, WAF rate rule as production.
+  public_access = true
+
+  # Small and burstable: no meaningful load is expected, only enough to run the services.
+  #   avni-server  t4g.small  (2 vCPU, 2 GiB) -- the JVM plus the served webapp; enough for a test
+  #                with no real load. The JVM heap is set to fit in the Ansible vars, not left at
+  #                production's size.
+  #   avni-etl     t4g.medium (2 vCPU, 4 GiB) -- builds the reporting schemas Metabase and Superset read
+  #   reporting    t4g.large  (2 vCPU, 8 GiB) -- Metabase and Superset in Docker, tanuh-webapp's nginx
+  #   database     db.t4g.medium (2 vCPU, 4 GiB) -- the smallest burstable class with Performance
+  #                Insights, which the module turns on; micro and small do not support it
+  app_instance_class       = "t4g.small"
+  app_instance_count       = 1
+  enable_etl               = true
+  etl_instance_class       = "t4g.medium"
+  enable_reporting_host    = true
+  reporting_instance_class = "t4g.large"
+  reporting_hostnames = {
+    tanuh    = 8080 # tanuh-webapp, host nginx (production's port for it)
+    metabase = 3000 # metabase/metabase in Docker
+    superset = 8088 # Tanuh's Superset image in Docker
+  }
+  db_instance_class    = "db.t4g.medium"
+  db_allocated_storage = 50
+  # Production runs 16.8 on the primary and 16.13 elsewhere; RDS no longer creates 16.8 (nor the
+  # module default, 16.9), so 16.13.
+  db_engine_version = "16.13"
+
+  # No load test here.
+  enable_injector = false
+
+  # Sign-in as production: Cognito, with the SRP flow avni-client and avni-webapp use.
+  enable_cognito              = true
+  cognito_explicit_auth_flows = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"]
+
+  # Tanuh's Superset image lives in the production account's ECR. Its repository policy must also
+  # allow this account to pull (a change in the production account).
+  ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]
+
+  # It is in use for its whole life, so AWS's seven-day restart never arises.
+  enable_db_autostop = false
+
+  monthly_budget_usd = 400
+}

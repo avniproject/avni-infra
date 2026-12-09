@@ -101,6 +101,17 @@ locals {
         monitoring = true
       }
     } : {},
+    var.enable_reporting_host ? {
+      "reporting" = {
+        role          = "reporting"
+        instance_type = var.reporting_instance_class
+        # Docker images for Metabase and Superset, plus tanuh-webapp's npm build.
+        root_volume = 40
+        sg          = aws_security_group.reporting[0].id
+        public      = false
+        monitoring  = false
+      }
+    } : {},
     var.enable_loader ? {
       "loader" = {
         role          = "loader"

@@ -50,6 +50,9 @@ resource "aws_cognito_user_pool" "this" {
       name                = schema.value
       attribute_data_type = "String"
       mutable             = true
+      # AWS reads an unconstrained String attribute back with an empty constraints block; without
+      # this the plan proposes removing every attribute on each run.
+      string_attribute_constraints {}
     }
   }
 
@@ -62,8 +65,5 @@ resource "aws_cognito_user_pool_client" "this" {
   name         = "openchs"
   user_pool_id = aws_cognito_user_pool.this[0].id
 
-  explicit_auth_flows = [
-    "ALLOW_ADMIN_USER_PASSWORD_AUTH",
-    "ALLOW_REFRESH_TOKEN_AUTH",
-  ]
+  explicit_auth_flows = var.cognito_explicit_auth_flows
 }

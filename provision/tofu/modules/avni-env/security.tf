@@ -61,12 +61,12 @@ resource "aws_security_group" "loader" {
 # -- SSH, only ever from the endpoint -------------------------------------
 
 resource "aws_vpc_security_group_egress_rule" "eice_to_hosts" {
-  for_each = {
+  for_each = merge({
     app      = aws_security_group.app.id
     etl      = aws_security_group.etl.id
     injector = aws_security_group.injector.id
     loader   = aws_security_group.loader.id
-  }
+  }, local.reporting_sg)
   security_group_id            = aws_security_group.eice.id
   referenced_security_group_id = each.value
   from_port                    = 22
@@ -76,12 +76,12 @@ resource "aws_vpc_security_group_egress_rule" "eice_to_hosts" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "hosts_from_eice" {
-  for_each = {
+  for_each = merge({
     app      = aws_security_group.app.id
     etl      = aws_security_group.etl.id
     injector = aws_security_group.injector.id
     loader   = aws_security_group.loader.id
-  }
+  }, local.reporting_sg)
   security_group_id            = each.value
   referenced_security_group_id = aws_security_group.eice.id
   from_port                    = 22
@@ -136,12 +136,12 @@ resource "aws_vpc_security_group_ingress_rule" "db_from" {
   # The injector is the dataset reload's psql client (swap-dataset.sh), so a reload
   # needs no app host running: every copy stays stopped through the ~80 minutes
   # of teardown, load, VACUUM and REINDEX, and starts only for the run.
-  for_each = {
+  for_each = merge({
     app      = aws_security_group.app.id
     etl      = aws_security_group.etl.id
     loader   = aws_security_group.loader.id
     injector = aws_security_group.injector.id
-  }
+  }, local.reporting_sg)
   security_group_id            = aws_security_group.db.id
   referenced_security_group_id = each.value
   from_port                    = 5432
@@ -159,12 +159,12 @@ resource "aws_vpc_security_group_ingress_rule" "db_from" {
 # cannot distinguish New Relic's collector from Glific's API.
 
 resource "aws_vpc_security_group_egress_rule" "hosts_egress" {
-  for_each = {
+  for_each = merge({
     app      = aws_security_group.app.id
     etl      = aws_security_group.etl.id
     injector = aws_security_group.injector.id
     loader   = aws_security_group.loader.id
-  }
+  }, local.reporting_sg)
   security_group_id = each.value
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"

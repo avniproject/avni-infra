@@ -203,6 +203,50 @@ variable "db_multi_az" {
   default     = false
 }
 
+variable "public_access" {
+  description = <<-EOT
+    Open the load balancer to the whole internet on 443, and redirect 80 to 443, as production is.
+    Off by default: the load-test environment admits only injector_allowed_cidrs. The WAF rate rule
+    still applies to every source, as it does in production.
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "enable_reporting_host" {
+  description = "A host for the reporting and companion apps (Metabase, Superset, tanuh-webapp), reached through the load balancer by the hostnames in reporting_hostnames. See reporting.tf."
+  type        = bool
+  default     = false
+}
+
+variable "reporting_instance_class" {
+  description = "Instance type of the reporting host."
+  type        = string
+  default     = "t4g.large"
+}
+
+variable "reporting_hostnames" {
+  description = <<-EOT
+    Sub-hostnames of zone_name served by the reporting host, each with the port it listens on,
+    e.g. { metabase = 3000, superset = 8088, tanuh = 8080 } gives metabase.<zone_name> and so on.
+    Each gets a DNS record, a name on the certificate, a target group and a host-header rule.
+  EOT
+  type        = map(number)
+  default     = {}
+}
+
+variable "ecr_pull_repository_arns" {
+  description = "ECR repositories the hosts may pull images from (e.g. the production account's tanuh-superset). The repository's own policy must also allow this account."
+  type        = list(string)
+  default     = []
+}
+
+variable "cognito_explicit_auth_flows" {
+  description = "Sign-in flows the Cognito app client allows. avni-client and avni-webapp sign in with amazon-cognito-identity-js's authenticateUser, which uses ALLOW_USER_SRP_AUTH."
+  type        = list(string)
+  default     = ["ALLOW_ADMIN_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+}
+
 variable "enable_db_autostop" {
   description = "Stop the database again when AWS restarts it after seven days stopped (db-autostop.tf): an EventBridge rule on RDS-EVENT-0154 and a small Step Functions state machine. For environments that sit stopped between uses."
   type        = bool

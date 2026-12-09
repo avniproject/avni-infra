@@ -70,6 +70,9 @@ resource "aws_acm_certificate" "this" {
 
   domain_name       = var.zone_name
   validation_method = "DNS"
+  # null, not an empty list, when there are none -- so an environment without reporting hostnames
+  # plans no change to its existing certificate.
+  subject_alternative_names = length(var.reporting_hostnames) > 0 ? [for k in sort(keys(var.reporting_hostnames)) : "${k}.${var.zone_name}"] : null
 
   tags = { Name = local.name }
 

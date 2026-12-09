@@ -94,6 +94,26 @@ data "aws_iam_policy_document" "instance" {
     resources = ["*"]
   }
 
+  dynamic "statement" {
+    for_each = length(var.ecr_pull_repository_arns) > 0 ? [1] : []
+    content {
+      sid       = "EcrAuth"
+      effect    = "Allow"
+      actions   = ["ecr:GetAuthorizationToken"]
+      resources = ["*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(var.ecr_pull_repository_arns) > 0 ? [1] : []
+    content {
+      sid       = "EcrPull"
+      effect    = "Allow"
+      actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
+      resources = var.ecr_pull_repository_arns
+    }
+  }
+
   statement {
     sid    = "DenyOutboundSideEffects"
     effect = "Deny"
