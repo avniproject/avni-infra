@@ -29,6 +29,10 @@ GENERATED = {
     "superset-db-password": lambda: secrets.token_hex(24),
     "superset-secret-key": lambda: secrets.token_hex(32),
     "superset-admin-password": lambda: secrets.token_hex(16),
+    # AVNI_DEFAULT_ORG_USER_DB_PASSWORD: avni-server gives each organisation's database role this
+    # password when it creates the organisation, and Metabase's per-organisation connections log in
+    # with it.
+    "default-org-user-db-password": lambda: secrets.token_hex(24),
 }
 
 

@@ -84,12 +84,8 @@ avni_server_bugsnag_release_stage: "vapt"
 
 # --- Host firewall -------------------------------------------------------------
 #
-# 22 arrives through the Instance Connect Endpoint; 8021 from the load balancer. The reporting
-# play sets its own list.
-ufw_allowed_ports:
-  - "22"
-  - "8021"
-  - "8022"
+# ufw_allowed_ports is set in each vapt_*.yml play, not here: vars_files outrank play vars, so a
+# list here would replace every play's own.
 
 # --- Server settings, as production ----------------------------------------------
 avni_server_host: "localhost"
@@ -114,8 +110,8 @@ avni_send_exception_in_response: "true"
 avni_webapp_timeout: "21600"
 avni_endpoint_end_of_life_1: "2024-09-27"
 avni_server_legacy_longitudinal_export_limit: "30000"
-avni_show_templates: "false"
-avni_default_org_user_db_password: ""
+avni_show_templates: "true"   # as production
+avni_default_org_user_db_password: "{{ vapt_default_org_user_db_password }}"
 avni_server_model_key_encryption_key: ""
 avni_server_storage_credentials_key: ""
 

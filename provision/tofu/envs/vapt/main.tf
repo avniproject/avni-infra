@@ -37,10 +37,13 @@ module "avni_env" {
   #   reporting    t3.large   (2 vCPU, 8 GiB) -- Metabase and Superset in Docker, tanuh-webapp's nginx
   #   database     db.t4g.medium (2 vCPU, 4 GiB) -- the smallest burstable class with Performance
   #                Insights, which the module turns on; micro and small do not support it
-  app_instance_class    = "t4g.small"
-  app_instance_count    = 1
-  enable_etl            = true
-  etl_instance_class    = "t4g.medium"
+  app_instance_class = "t4g.small"
+  app_instance_count = 1
+  enable_etl         = true
+  etl_instance_class = "t4g.medium"
+  # avni-webapp reaches ETL at /etl on its own origin; nginx on the ETL host strips the prefix.
+  etl_route_port = 8080
+
   enable_reporting_host = true
   # x86: Tanuh's Superset image is published for linux/amd64 only. t3, as production's Tanuh host.
   reporting_architecture   = "amd64"

@@ -8,6 +8,8 @@
   remote_user: "{{ avni_appserver_user }}"
   vars:
     update_apt_cache: yes
+    # 22 through the Instance Connect Endpoint, 8021 from the load balancer.
+    ufw_allowed_ports: ["22", "8021"]
   vars_files:
     - group_vars/basic_vars.yml
     - group_vars/vapt_vars.yml

@@ -235,6 +235,12 @@ variable "reporting_architecture" {
   }
 }
 
+variable "etl_route_port" {
+  description = "When set, /etl/* on the main hostname goes to this port on the ETL host, where a host nginx strips the prefix for avni-etl, as production's nginx does. Null: ETL is not reachable from the load balancer."
+  type        = number
+  default     = null
+}
+
 variable "reporting_hostnames" {
   description = <<-EOT
     Sub-hostnames of zone_name served by the reporting host, each with the port it listens on,

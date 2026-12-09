@@ -8,6 +8,8 @@
   remote_user: "{{ etl_appserver_user }}"
   vars:
     update_apt_cache: yes
+    # 22 through the Instance Connect Endpoint, 8080 (the /etl proxy) from the load balancer.
+    ufw_allowed_ports: ["22", "8080"]
   vars_files:
     - group_vars/basic_vars.yml
     - group_vars/vapt_vars.yml
@@ -16,3 +18,50 @@
     - security
     - jdk
     - etl_appserver
+  # avni-webapp calls ETL at /etl on its own origin. The load balancer sends /etl/* here (module
+  # etl_route_port), and nginx strips the prefix exactly as production's location /etl/ does
+  # (roles/nginx_appserver/templates/appserver_nginx_conf.j2).
+  post_tasks:
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Disable nginx default site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    - name: /etl proxy, as production's
+      copy:
+        dest: /etc/nginx/sites-enabled/avni-etl.conf
+        mode: "0644"
+        content: |
+          server_tokens off;
+          server {
+              listen 8080 default_server;
+              client_max_body_size 10M;
+              location ~* (php|cgi-bin|.cgi) {
+                  return 444;
+              }
+              location /etl/ {
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header Host $http_host;
+                  proxy_redirect off;
+                  proxy_pass http://localhost:{{ etl_appserver_port }}/;
+                  proxy_set_header Upgrade $http_upgrade;
+                  proxy_set_header Connection "Upgrade";
+              }
+          }
+      register: etl_nginx_conf
+
+    - name: Check the nginx configuration
+      command: nginx -t
+      changed_when: false
+
+    - name: Reload nginx
+      service:
+        name: nginx
+        state: reloaded
+        enabled: yes
+      when: etl_nginx_conf.changed
