@@ -51,7 +51,13 @@ export PGPASSWORD
 echo "database: $DB_HOST"
 echo "via:      $APP_ID  (local port $LOCAL_PORT)"
 
+# The private half of the key eice-ssh-proxy.sh pushes (AVNI_SSH_PUBKEY), named outright: a
+# ~/.ssh/config rule matching i-* hosts (configure/laptop's avni.conf) would otherwise offer a
+# different key first.
+SSH_KEY="${AVNI_SSH_PUBKEY:-$HOME/.ssh/id_ed25519.pub}"; SSH_KEY="${SSH_KEY%.pub}"
+
 ssh -f -N -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+    -o IdentityFile="$SSH_KEY" -o IdentitiesOnly=yes \
     -o ExitOnForwardFailure=yes \
     -o ProxyCommand="$PROXY %h" \
     -L "${LOCAL_PORT}:${DB_HOST}:5432" "ubuntu@${APP_ID}"

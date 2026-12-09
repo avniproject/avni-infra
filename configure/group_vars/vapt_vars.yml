@@ -175,6 +175,9 @@ tanuh_superset_secret_key: "{{ vapt_superset_secret_key }}"
 tanuh_superset_admin_username: "admin"
 tanuh_superset_admin_password: "{{ vapt_superset_admin_password }}"
 tanuh_superset_admin_email: "avni@samanvayfoundation.org"
+# 3 GB, not production's 2: `superset db upgrade` runs inside the container beside gunicorn and was
+# killed (rc 137) at 2 GB on a fresh metadata database. The t3.large has the room.
+superset_memory_limit: "3g"
 
 # --- Reporting host: tanuh-webapp -------------------------------------------------
 # Production's release, proxying to this environment's Avni instead of app.avniproject.org.

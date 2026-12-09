@@ -670,8 +670,10 @@ check-vapt-creds:
 # Secrets and OpenTofu outputs, written to a file only this user can read.
 vapt-vars: check-vapt-creds
 	@mkdir -p $(VAPT_WORK)
-	@umask 077; AVNI_TOFU_DIR=$(VAPT_TF_DIR) AVNI_WORK=$(VAPT_WORK) \
-	  python3 scripts/vapt-extra-vars.py > $(VAPT_VARS_JSON).new && mv $(VAPT_VARS_JSON).new $(VAPT_VARS_JSON)
+	@# A temporary file per run, so two targets started together cannot take each other's.
+	@umask 077; tmp=$$(mktemp $(VAPT_WORK)/extra-vars.XXXXXX); \
+	  AVNI_TOFU_DIR=$(VAPT_TF_DIR) AVNI_WORK=$(VAPT_WORK) python3 scripts/vapt-extra-vars.py > $$tmp \
+	  && mv $$tmp $(VAPT_VARS_JSON) || { rm -f $$tmp; exit 1; }
 
 vapt-hosts: check-vapt-creds
 	@$(VAPT_ANSIBLE_ENV) ansible-inventory -i $(VAPT_INV) --graph
