@@ -11,7 +11,9 @@
 # ---------------------------------------------------------------------------
 
 resource "aws_vpc_security_group_ingress_rule" "alb_public" {
-  for_each          = var.public_access ? toset(["80", "443"]) : toset([])
+  # Production's main load balancer listens on 443 only; port 80 is on its reporting-alb. With a
+  # separate reporting load balancer the main one here does the same.
+  for_each          = var.public_access ? toset(local.reporting_alb ? ["443"] : ["80", "443"]) : toset([])
   security_group_id = aws_security_group.alb.id
   cidr_ipv4         = "0.0.0.0/0"
   from_port         = tonumber(each.value)
@@ -21,7 +23,7 @@ resource "aws_vpc_security_group_ingress_rule" "alb_public" {
 }
 
 resource "aws_lb_listener" "http_redirect" {
-  count             = var.public_access ? 1 : 0
+  count             = var.public_access && !local.reporting_alb ? 1 : 0
   load_balancer_arn = aws_lb.this.arn
   port              = 80
   protocol          = "HTTP"

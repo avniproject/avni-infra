@@ -29,6 +29,19 @@ module "avni_env" {
   # Production-like from outside: open on 443, 80 redirected, WAF rate rule as production.
   public_access = true
 
+  # Production's edge, as read from prod-openchs-load-balancer and reporting-alb on 9 Dec 2026:
+  # its TLS policy, its WAF rules and IP sets (waf/, from avni-prod-web-acl; Metabase host
+  # matches mapped to this environment's names), the x-ray block, and access logs.
+  #
+  # One load balancer, not production's two (decided 9 Dec 2026). What that leaves different:
+  # port 80 redirects to 443 for every hostname, where production's main load balancer does not
+  # listen on 80 at all; and an unknown host reaches avni-server, as on production's main load
+  # balancer, rather than reporting-alb's plain 404.
+  alb_ssl_policy     = "ELBSecurityPolicy-2016-08"
+  waf_rules_template = file("${path.module}/waf/rules.json.tftpl")
+  waf_ip_sets        = jsondecode(file("${path.module}/waf/ip-sets.json"))
+  alb_access_logs    = true
+
   # Small and burstable: no meaningful load is expected, only enough to run the services.
   #   avni-server  t4g.small  (2 vCPU, 2 GiB) -- the JVM plus the served webapp; enough for a test
   #                with no real load. The JVM heap is set to fit in the Ansible vars, not left at

@@ -27,7 +27,18 @@ resource "aws_lb" "this" {
   # into errors, so this is a constraint to reproduce, not a detail.
   idle_timeout = var.alb_idle_timeout
 
+  dynamic "access_logs" {
+    for_each = var.alb_access_logs ? [1] : []
+    content {
+      bucket  = aws_s3_bucket.alb_logs[0].id
+      prefix  = "alb/main"
+      enabled = true
+    }
+  }
+
   tags = { Name = local.name }
+
+  depends_on = [aws_s3_bucket_policy.alb_logs]
 }
 
 resource "aws_lb_target_group" "app" {
@@ -72,7 +83,7 @@ resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
   port              = 443
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  ssl_policy        = var.alb_ssl_policy
   certificate_arn   = local.certificate_arn
 
   default_action {
@@ -196,5 +207,5 @@ resource "aws_wafv2_web_acl" "this" {
 
 resource "aws_wafv2_web_acl_association" "this" {
   resource_arn = aws_lb.this.arn
-  web_acl_arn  = aws_wafv2_web_acl.this.arn
+  web_acl_arn  = local.web_acl_arn
 }

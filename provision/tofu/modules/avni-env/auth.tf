@@ -70,7 +70,7 @@ resource "aws_cognito_user_pool" "this" {
   sms_configuration {
     external_id    = "${local.name}-cognito-sms"
     sns_caller_arn = aws_iam_role.cognito_sms[0].arn
-    sns_region     = data.aws_region.current.name
+    sns_region     = data.aws_region.current.region
   }
 
   device_configuration {

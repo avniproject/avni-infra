@@ -18,6 +18,14 @@ locals {
   # Listener-rule priorities, stable per name: sorted so adding a name later does not renumber the rest
   # unless it sorts before them.
   reporting_names = sort(keys(local.reporting_routes))
+
+  # Production serves reporting from its own load balancer (reporting-alb); reporting_separate_alb
+  # does the same here. Otherwise the hostnames ride on the main load balancer.
+  reporting_alb          = var.enable_reporting_host && var.reporting_separate_alb
+  reporting_lb_sg_id     = local.reporting_alb ? aws_security_group.reporting_alb[0].id : aws_security_group.alb.id
+  reporting_listener_arn = local.reporting_alb ? aws_lb_listener.reporting_https[0].arn : aws_lb_listener.https.arn
+  reporting_lb_dns_name  = local.reporting_alb ? aws_lb.reporting[0].dns_name : aws_lb.this.dns_name
+  reporting_lb_zone_id   = local.reporting_alb ? aws_lb.reporting[0].zone_id : aws_lb.this.zone_id
 }
 
 resource "aws_security_group" "reporting" {
@@ -31,7 +39,7 @@ resource "aws_security_group" "reporting" {
 # One rule per distinct port in each direction, ALB to reporting host only.
 resource "aws_vpc_security_group_egress_rule" "alb_to_reporting" {
   for_each                     = toset([for p in values(local.reporting_routes) : tostring(p)])
-  security_group_id            = aws_security_group.alb.id
+  security_group_id            = local.reporting_lb_sg_id
   referenced_security_group_id = aws_security_group.reporting[0].id
   from_port                    = tonumber(each.value)
   to_port                      = tonumber(each.value)
@@ -42,7 +50,7 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_reporting" {
 resource "aws_vpc_security_group_ingress_rule" "reporting_from_alb" {
   for_each                     = toset([for p in values(local.reporting_routes) : tostring(p)])
   security_group_id            = aws_security_group.reporting[0].id
-  referenced_security_group_id = aws_security_group.alb.id
+  referenced_security_group_id = local.reporting_lb_sg_id
   from_port                    = tonumber(each.value)
   to_port                      = tonumber(each.value)
   ip_protocol                  = "tcp"
@@ -80,7 +88,7 @@ resource "aws_lb_target_group_attachment" "reporting" {
 
 resource "aws_lb_listener_rule" "reporting" {
   for_each     = local.reporting_routes
-  listener_arn = aws_lb_listener.https.arn
+  listener_arn = local.reporting_listener_arn
   priority     = 100 + index(local.reporting_names, each.key)
 
   action {
@@ -102,10 +110,117 @@ resource "aws_route53_record" "reporting" {
   type     = "A"
 
   alias {
-    name                   = aws_lb.this.dns_name
-    zone_id                = aws_lb.this.zone_id
+    name                   = local.reporting_lb_dns_name
+    zone_id                = local.reporting_lb_zone_id
     evaluate_target_health = false
   }
+}
+
+# --- The reporting load balancer, as production's reporting-alb ----------------------------------
+
+resource "aws_security_group" "reporting_alb" {
+  count       = local.reporting_alb ? 1 : 0
+  name        = "${local.name}-reporting-alb"
+  description = "Reporting load balancer: 80 and 443 from anywhere, as production reporting-alb-sg"
+  vpc_id      = aws_vpc.this.id
+  tags        = { Name = "${local.name}-reporting-alb" }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "reporting_alb_public" {
+  for_each          = local.reporting_alb ? toset(["80", "443"]) : toset([])
+  security_group_id = aws_security_group.reporting_alb[0].id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = tonumber(each.value)
+  to_port           = tonumber(each.value)
+  ip_protocol       = "tcp"
+  description       = "Public :${each.value}"
+}
+
+resource "aws_lb" "reporting" {
+  count              = local.reporting_alb ? 1 : 0
+  name               = "${local.name}-reporting"
+  internal           = false
+  load_balancer_type = "application"
+  subnets            = aws_subnet.public[*].id
+  security_groups    = [aws_security_group.reporting_alb[0].id]
+  idle_timeout       = var.alb_idle_timeout
+
+  dynamic "access_logs" {
+    for_each = var.alb_access_logs ? [1] : []
+    content {
+      bucket  = aws_s3_bucket.alb_logs[0].id
+      prefix  = "alb/reporting"
+      enabled = true
+    }
+  }
+
+  tags       = { Name = "${local.name}-reporting" }
+  depends_on = [aws_s3_bucket_policy.alb_logs]
+}
+
+# Unknown hosts get production's plain 404.
+resource "aws_lb_listener" "reporting_https" {
+  count             = local.reporting_alb ? 1 : 0
+  load_balancer_arn = aws_lb.reporting[0].arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = var.alb_ssl_policy
+  certificate_arn   = local.certificate_arn
+
+  default_action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "Not found"
+      status_code  = "404"
+    }
+  }
+}
+
+resource "aws_lb_listener" "reporting_http" {
+  count             = local.reporting_alb ? 1 : 0
+  load_balancer_arn = aws_lb.reporting[0].arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type = "redirect"
+    redirect {
+      protocol    = "HTTPS"
+      port        = "443"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+# Production refuses Metabase's automatic dashboards (x-rays) at the edge, ahead of every host rule
+# -- on whichever load balancer carries the reporting hostnames.
+resource "aws_lb_listener_rule" "reporting_xrays" {
+  count        = length(local.reporting_routes) > 0 ? 1 : 0
+  listener_arn = local.reporting_listener_arn
+  priority     = 5
+
+  action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "X-rays are disabled"
+      status_code  = "403"
+    }
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api/automagic-dashboards/*", "/api/automagic-dashboards"]
+    }
+  }
+}
+
+# Production puts avni-prod-web-acl on both load balancers.
+resource "aws_wafv2_web_acl_association" "reporting" {
+  count        = local.reporting_alb ? 1 : 0
+  resource_arn = aws_lb.reporting[0].arn
+  web_acl_arn  = local.web_acl_arn
 }
 
 output "reporting_urls" {

@@ -570,3 +570,39 @@ variable "db_secret_rotation_days" {
     error_message = "Anything under 30 days will land mid-campaign; the server holds a copy of this password, not a reference to it."
   }
 }
+
+# --- Production edge parity (VAPT) ----------------------------------------------
+
+variable "alb_ssl_policy" {
+  description = "TLS policy on the HTTPS listeners. Production's load balancers use ELBSecurityPolicy-2016-08 (TLS 1.0+); an environment standing in for production for a security test must offer the same."
+  type        = string
+  default     = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+}
+
+variable "waf_rules_template" {
+  description = "When set, the web ACL's rules: a JSON rule list (WAFv2 API shape, as get-web-acl returns it) with IP set ARNs written as $${ip_sets[\"<name>\"]}, filled from waf_ip_sets. Used to copy production's avni-prod-web-acl verbatim; replaces the module's own rate-limit and managed-group rules."
+  type        = string
+  default     = null
+}
+
+variable "waf_ip_sets" {
+  description = "IP sets the rules template refers to, by name, as production's: { name = { version = \"IPV4\", addresses = [...], description = \"...\" } }."
+  type = map(object({
+    version     = string
+    addresses   = list(string)
+    description = string
+  }))
+  default = {}
+}
+
+variable "reporting_separate_alb" {
+  description = "Serve the reporting hostnames from their own load balancer, as production's reporting-alb does: 80 redirected to 443, 404 for unknown hosts, Metabase x-rays refused. The main load balancer then listens on 443 only, as prod-openchs-load-balancer does."
+  type        = bool
+  default     = false
+}
+
+variable "alb_access_logs" {
+  description = "Write the load balancers' access logs to a bucket of their own, as production does."
+  type        = bool
+  default     = false
+}

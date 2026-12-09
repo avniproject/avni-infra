@@ -61,8 +61,8 @@ resource "aws_lb_target_group_attachment" "etl" {
   port             = var.etl_route_port
 }
 
-# Below the reporting hosts' rules (100+); host-header rules and this path rule never overlap,
-# since /etl is matched on the main hostname only.
+# Ahead of the reporting hosts' rules (100+) when they share this load balancer, as production's
+# /etl* rule is ahead of everything but /avni-media*.
 resource "aws_lb_listener_rule" "etl" {
   count        = local.etl_route ? 1 : 0
   listener_arn = aws_lb_listener.https.arn
@@ -73,15 +73,10 @@ resource "aws_lb_listener_rule" "etl" {
     target_group_arn = aws_lb_target_group.etl[0].arn
   }
 
-  condition {
-    host_header {
-      values = [var.zone_name]
-    }
-  }
-
+  # As production's rule: /etl* on any host.
   condition {
     path_pattern {
-      values = ["/etl/*"]
+      values = ["/etl*"]
     }
   }
 }

@@ -1,0 +1,767 @@
+[
+ {
+  "Name": "block-metabase-reset-password-cve",
+  "Priority": 0,
+  "Statement": {
+   "AndStatement": {
+    "Statements": [
+     {
+      "ByteMatchStatement": {
+       "SearchString": "reset_password",
+       "FieldToMatch": {
+        "UriPath": {}
+       },
+       "TextTransformations": [
+        {
+         "Priority": 0,
+         "Type": "URL_DECODE_UNI"
+        },
+        {
+         "Priority": 1,
+         "Type": "URL_DECODE"
+        },
+        {
+         "Priority": 2,
+         "Type": "NORMALIZE_PATH"
+        },
+        {
+         "Priority": 3,
+         "Type": "LOWERCASE"
+        }
+       ],
+       "PositionalConstraint": "CONTAINS"
+      }
+     },
+     {
+      "ByteMatchStatement": {
+       "SearchString": "tanuh-reporting.vapt.avniproject.org",
+       "FieldToMatch": {
+        "SingleHeader": {
+         "Name": "host"
+        }
+       },
+       "TextTransformations": [
+        {
+         "Priority": 0,
+         "Type": "LOWERCASE"
+        }
+       ],
+       "PositionalConstraint": "EXACTLY"
+      }
+     }
+    ]
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-metabase-reset-password-cve"
+  }
+ },
+ {
+  "Name": "block-metabase-public-links-until-upgrade",
+  "Priority": 1,
+  "Statement": {
+   "AndStatement": {
+    "Statements": [
+     {
+      "OrStatement": {
+       "Statements": [
+        {
+         "ByteMatchStatement": {
+          "SearchString": "/api/public/",
+          "FieldToMatch": {
+           "UriPath": {}
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "URL_DECODE_UNI"
+           },
+           {
+            "Priority": 1,
+            "Type": "URL_DECODE"
+           },
+           {
+            "Priority": 2,
+            "Type": "NORMALIZE_PATH"
+           },
+           {
+            "Priority": 3,
+            "Type": "LOWERCASE"
+           }
+          ],
+          "PositionalConstraint": "STARTS_WITH"
+         }
+        },
+        {
+         "ByteMatchStatement": {
+          "SearchString": "/public/dashboard/",
+          "FieldToMatch": {
+           "UriPath": {}
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "URL_DECODE_UNI"
+           },
+           {
+            "Priority": 1,
+            "Type": "URL_DECODE"
+           },
+           {
+            "Priority": 2,
+            "Type": "NORMALIZE_PATH"
+           },
+           {
+            "Priority": 3,
+            "Type": "LOWERCASE"
+           }
+          ],
+          "PositionalConstraint": "STARTS_WITH"
+         }
+        },
+        {
+         "ByteMatchStatement": {
+          "SearchString": "/public/question/",
+          "FieldToMatch": {
+           "UriPath": {}
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "URL_DECODE_UNI"
+           },
+           {
+            "Priority": 1,
+            "Type": "URL_DECODE"
+           },
+           {
+            "Priority": 2,
+            "Type": "NORMALIZE_PATH"
+           },
+           {
+            "Priority": 3,
+            "Type": "LOWERCASE"
+           }
+          ],
+          "PositionalConstraint": "STARTS_WITH"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "ByteMatchStatement": {
+       "SearchString": "tanuh-reporting.vapt.avniproject.org",
+       "FieldToMatch": {
+        "SingleHeader": {
+         "Name": "host"
+        }
+       },
+       "TextTransformations": [
+        {
+         "Priority": 0,
+         "Type": "LOWERCASE"
+        }
+       ],
+       "PositionalConstraint": "EXACTLY"
+      }
+     }
+    ]
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-metabase-public-links-until-upgrade"
+  }
+ },
+ {
+  "Name": "metabase-outside-india",
+  "Priority": 2,
+  "Statement": {
+   "AndStatement": {
+    "Statements": [
+     {
+      "ByteMatchStatement": {
+       "SearchString": "metabase.vapt.avniproject.org",
+       "FieldToMatch": {
+        "SingleHeader": {
+         "Name": "host"
+        }
+       },
+       "TextTransformations": [
+        {
+         "Priority": 0,
+         "Type": "LOWERCASE"
+        }
+       ],
+       "PositionalConstraint": "EXACTLY"
+      }
+     },
+     {
+      "NotStatement": {
+       "Statement": {
+        "GeoMatchStatement": {
+         "CountryCodes": [
+          "IN"
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Action": {
+   "Count": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "metabase-outside-india"
+  }
+ },
+ {
+  "Name": "unknown-host",
+  "Priority": 3,
+  "Statement": {
+   "NotStatement": {
+    "Statement": {
+     "OrStatement": {
+      "Statements": [
+       {
+        "ByteMatchStatement": {
+         "SearchString": ".avniproject.org",
+         "FieldToMatch": {
+          "SingleHeader": {
+           "Name": "host"
+          }
+         },
+         "TextTransformations": [
+          {
+           "Priority": 0,
+           "Type": "LOWERCASE"
+          }
+         ],
+         "PositionalConstraint": "ENDS_WITH"
+        }
+       },
+       {
+        "ByteMatchStatement": {
+         "SearchString": "avniproject.org",
+         "FieldToMatch": {
+          "SingleHeader": {
+           "Name": "host"
+          }
+         },
+         "TextTransformations": [
+          {
+           "Priority": 0,
+           "Type": "LOWERCASE"
+          }
+         ],
+         "PositionalConstraint": "EXACTLY"
+        }
+       },
+       {
+        "ByteMatchStatement": {
+         "SearchString": ".openchs.org",
+         "FieldToMatch": {
+          "SingleHeader": {
+           "Name": "host"
+          }
+         },
+         "TextTransformations": [
+          {
+           "Priority": 0,
+           "Type": "LOWERCASE"
+          }
+         ],
+         "PositionalConstraint": "ENDS_WITH"
+        }
+       },
+       {
+        "ByteMatchStatement": {
+         "SearchString": "openchs.org",
+         "FieldToMatch": {
+          "SingleHeader": {
+           "Name": "host"
+          }
+         },
+         "TextTransformations": [
+          {
+           "Priority": 0,
+           "Type": "LOWERCASE"
+          }
+         ],
+         "PositionalConstraint": "EXACTLY"
+        }
+       },
+       {
+        "ByteMatchStatement": {
+         "SearchString": "cognito-idp.ap-south-1.amazonaws.com",
+         "FieldToMatch": {
+          "SingleHeader": {
+           "Name": "host"
+          }
+         },
+         "TextTransformations": [
+          {
+           "Priority": 0,
+           "Type": "LOWERCASE"
+          }
+         ],
+         "PositionalConstraint": "EXACTLY"
+        }
+       },
+       {
+        "ByteMatchStatement": {
+         "SearchString": "openchs.auth.ap-south-1.amazoncognito.com",
+         "FieldToMatch": {
+          "SingleHeader": {
+           "Name": "host"
+          }
+         },
+         "TextTransformations": [
+          {
+           "Priority": 0,
+           "Type": "LOWERCASE"
+          }
+         ],
+         "PositionalConstraint": "EXACTLY"
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "unknown-host"
+  }
+ },
+ {
+  "Name": "Block_Known_Spammers",
+  "Priority": 4,
+  "Statement": {
+   "IPSetReferenceStatement": {
+    "ARN": "${ip_sets["FranceSpammer"]}"
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "Block_Known_Spammers"
+  }
+ },
+ {
+  "Name": "block-scanner-ips",
+  "Priority": 5,
+  "Statement": {
+   "IPSetReferenceStatement": {
+    "ARN": "${ip_sets["blocked-scanners"]}"
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-scanner-ips"
+  }
+ },
+ {
+  "Name": "block-taiwan-metabase-poller",
+  "Priority": 6,
+  "Statement": {
+   "IPSetReferenceStatement": {
+    "ARN": "${ip_sets["TaiwanMetabasePoller"]}"
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-taiwan-metabase-poller"
+  }
+ },
+ {
+  "Name": "block-bulgaria-scanners",
+  "Priority": 7,
+  "Statement": {
+   "IPSetReferenceStatement": {
+    "ARN": "${ip_sets["BulgariaScanners"]}"
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-bulgaria-scanners"
+  }
+ },
+ {
+  "Name": "block-sensitive-file-probes",
+  "Priority": 8,
+  "Statement": {
+   "RegexMatchStatement": {
+    "RegexString": "(^|/)\\.(env|git|aws|svn|htpasswd|ds_store)|wp-config|phpinfo|secrets\\.ya?ml|id_rsa|\\.(sql|bak|swp)$|(^|/)(backup|www|site|db|database|dump)\\.(zip|tar\\.gz|tgz|rar|7z)$",
+    "FieldToMatch": {
+     "UriPath": {}
+    },
+    "TextTransformations": [
+     {
+      "Priority": 0,
+      "Type": "URL_DECODE"
+     },
+     {
+      "Priority": 1,
+      "Type": "URL_DECODE"
+     },
+     {
+      "Priority": 2,
+      "Type": "LOWERCASE"
+     }
+    ]
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-sensitive-file-probes"
+  }
+ },
+ {
+  "Name": "php-rule",
+  "Priority": 9,
+  "Statement": {
+   "ByteMatchStatement": {
+    "SearchString": ".php",
+    "FieldToMatch": {
+     "UriPath": {}
+    },
+    "TextTransformations": [
+     {
+      "Priority": 0,
+      "Type": "NONE"
+     }
+    ],
+    "PositionalConstraint": "CONTAINS"
+   }
+  },
+  "Action": {
+   "Count": {}
+  },
+  "RuleLabels": [
+   {
+    "Name": "avni:php-request"
+   }
+  ],
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "php-rule"
+  }
+ },
+ {
+  "Name": "rate-limit-rule",
+  "Priority": 10,
+  "Statement": {
+   "RateBasedStatement": {
+    "Limit": 550,
+    "EvaluationWindowSec": 60,
+    "AggregateKeyType": "IP"
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "RuleLabels": [
+   {
+    "Name": "avni:rate-limit"
+   }
+  ],
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "rate-limit"
+  }
+ },
+ {
+  "Name": "AWS-AWSManagedRulesAntiDDoSRuleSet",
+  "Priority": 11,
+  "Statement": {
+   "ManagedRuleGroupStatement": {
+    "VendorName": "AWS",
+    "Name": "AWSManagedRulesAntiDDoSRuleSet",
+    "ManagedRuleGroupConfigs": [
+     {
+      "AWSManagedRulesAntiDDoSRuleSet": {
+       "ClientSideActionConfig": {
+        "Challenge": {
+         "UsageOfAction": "DISABLED",
+         "Sensitivity": "HIGH",
+         "ExemptUriRegularExpressions": [
+          {
+           "RegexString": "\\/api\\/|\\.(acc|avi|css|gif|ico|jpe?g|js|json|mp[34]|ogg|otf|pdf|png|tiff?|ttf|webm|webp|woff2?|xml)$"
+          }
+         ]
+        }
+       },
+       "SensitivityToBlock": "HIGH"
+      }
+     }
+    ],
+    "RuleActionOverrides": [
+     {
+      "Name": "DDoSRequests",
+      "ActionToUse": {
+       "Block": {}
+      }
+     }
+    ]
+   }
+  },
+  "OverrideAction": {
+   "None": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "AWS-AWSManagedRulesAntiDDoSRuleSet"
+  }
+ },
+ {
+  "Name": "block-executequery-task86",
+  "Priority": 12,
+  "Statement": {
+   "AndStatement": {
+    "Statements": [
+     {
+      "ByteMatchStatement": {
+       "SearchString": "/executequery",
+       "FieldToMatch": {
+        "UriPath": {}
+       },
+       "TextTransformations": [
+        {
+         "Priority": 0,
+         "Type": "URL_DECODE_UNI"
+        },
+        {
+         "Priority": 1,
+         "Type": "URL_DECODE"
+        },
+        {
+         "Priority": 2,
+         "Type": "NORMALIZE_PATH"
+        },
+        {
+         "Priority": 3,
+         "Type": "LOWERCASE"
+        }
+       ],
+       "PositionalConstraint": "CONTAINS"
+      }
+     },
+     {
+      "NotStatement": {
+       "Statement": {
+        "IPSetReferenceStatement": {
+         "ARN": "${ip_sets["avni-integration-servers"]}"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-executequery-task86"
+  }
+ },
+ {
+  "Name": "block-accountids-selfpromotion",
+  "Priority": 13,
+  "Statement": {
+   "AndStatement": {
+    "Statements": [
+     {
+      "ByteMatchStatement": {
+       "SearchString": "/user",
+       "FieldToMatch": {
+        "UriPath": {}
+       },
+       "TextTransformations": [
+        {
+         "Priority": 0,
+         "Type": "URL_DECODE"
+        },
+        {
+         "Priority": 1,
+         "Type": "NORMALIZE_PATH"
+        },
+        {
+         "Priority": 2,
+         "Type": "LOWERCASE"
+        }
+       ],
+       "PositionalConstraint": "STARTS_WITH"
+      }
+     },
+     {
+      "OrStatement": {
+       "Statements": [
+        {
+         "ByteMatchStatement": {
+          "SearchString": "post",
+          "FieldToMatch": {
+           "Method": {}
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "LOWERCASE"
+           }
+          ],
+          "PositionalConstraint": "EXACTLY"
+         }
+        },
+        {
+         "ByteMatchStatement": {
+          "SearchString": "put",
+          "FieldToMatch": {
+           "Method": {}
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "LOWERCASE"
+           }
+          ],
+          "PositionalConstraint": "EXACTLY"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "OrStatement": {
+       "Statements": [
+        {
+         "RegexMatchStatement": {
+          "RegexString": ".",
+          "FieldToMatch": {
+           "JsonBody": {
+            "MatchPattern": {
+             "IncludedPaths": [
+              "/accountIds/0"
+             ]
+            },
+            "MatchScope": "VALUE",
+            "InvalidFallbackBehavior": "NO_MATCH",
+            "OversizeHandling": "MATCH"
+           }
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "NONE"
+           }
+          ]
+         }
+        },
+        {
+         "RegexMatchStatement": {
+          "RegexString": "accountids\"?\\s*:\\s*\\[\\s*\"?\\s*[0-9]",
+          "FieldToMatch": {
+           "Body": {
+            "OversizeHandling": "MATCH"
+           }
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "LOWERCASE"
+           }
+          ]
+         }
+        },
+        {
+         "RegexMatchStatement": {
+          "RegexString": "\\\\u00[2-7][0-9a-f]",
+          "FieldToMatch": {
+           "Body": {
+            "OversizeHandling": "MATCH"
+           }
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "LOWERCASE"
+           }
+          ]
+         }
+        },
+        {
+         "ByteMatchStatement": {
+          "SearchString": "\u0000",
+          "FieldToMatch": {
+           "Body": {
+            "OversizeHandling": "MATCH"
+           }
+          },
+          "TextTransformations": [
+           {
+            "Priority": 0,
+            "Type": "NONE"
+           }
+          ],
+          "PositionalConstraint": "CONTAINS"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "Action": {
+   "Block": {}
+  },
+  "VisibilityConfig": {
+   "SampledRequestsEnabled": true,
+   "CloudWatchMetricsEnabled": true,
+   "MetricName": "block-accountids-selfpromotion"
+  }
+ }
+]
