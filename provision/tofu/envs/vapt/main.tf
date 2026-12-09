@@ -46,14 +46,14 @@ module "avni_env" {
   #   avni-server  t4g.small  (2 vCPU, 2 GiB) -- the JVM plus the served webapp; enough for a test
   #                with no real load. The JVM heap is set to fit in the Ansible vars, not left at
   #                production's size.
-  #   avni-etl     t4g.medium (2 vCPU, 4 GiB) -- builds the reporting schemas Metabase and Superset read
+  #   avni-etl     t4g.small  (2 vCPU, 2 GiB) -- builds the reporting schemas Metabase and Superset read
   #   reporting    t3.large   (2 vCPU, 8 GiB) -- Metabase and Superset in Docker, tanuh-webapp's nginx
   #   database     db.t4g.medium (2 vCPU, 4 GiB) -- the smallest burstable class with Performance
   #                Insights, which the module turns on; micro and small do not support it
   app_instance_class = "t4g.small"
   app_instance_count = 1
   enable_etl         = true
-  etl_instance_class = "t4g.medium"
+  etl_instance_class = "t4g.small"
   # avni-webapp reaches ETL at /etl on its own origin; nginx on the ETL host strips the prefix.
   etl_route_port = 8080
 

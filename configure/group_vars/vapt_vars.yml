@@ -39,9 +39,10 @@ avni_server_opts: >-
   -XX:ErrorFile={{ avni_server_access_log_dir }}/jvm.log
   -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
 
-# Production's ETL heap; the t4g.medium has room for it.
+# Production's flags with a heap that fits a t4g.small (2 GiB) beside nginx. Production runs
+# -Xms1228m -Xmx1228m.
 etl_server_opts: >-
-  -Xms1228m -Xmx1228m
+  -Xms768m -Xmx1024m
   -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=128m
   -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/avni-etl-service/
   -XX:OnOutOfMemoryError="/bin/kill -9 %p"
