@@ -225,6 +225,16 @@ variable "reporting_instance_class" {
   default     = "t4g.large"
 }
 
+variable "reporting_architecture" {
+  description = "CPU architecture of the reporting host: arm64 (Graviton, as every other host) or amd64. amd64 when it runs an image built for x86 only, such as Tanuh's Superset; reporting_instance_class must then be an x86 type."
+  type        = string
+  default     = "arm64"
+  validation {
+    condition     = contains(["arm64", "amd64"], var.reporting_architecture)
+    error_message = "reporting_architecture must be arm64 or amd64."
+  }
+}
+
 variable "reporting_hostnames" {
   description = <<-EOT
     Sub-hostnames of zone_name served by the reporting host, each with the port it listens on,

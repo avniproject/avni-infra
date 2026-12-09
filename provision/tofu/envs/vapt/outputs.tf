@@ -79,3 +79,11 @@ output "reporting_urls" {
   description = "Metabase, Superset and tanuh-webapp, by name."
   value       = module.avni_env.reporting_urls
 }
+
+output "cognito_user_pool_id" {
+  value = module.avni_env.cognito_user_pool_id
+}
+
+output "cognito_client_id" {
+  value = module.avni_env.cognito_client_id
+}

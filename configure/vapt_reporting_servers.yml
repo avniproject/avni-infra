@@ -1,0 +1,53 @@
+---
+# The reporting host: Metabase, Tanuh's Superset and tanuh-webapp, as production's shared Tanuh
+# host (prod_tanuh_metabase_servers.yml, prod_tanuh_superset_servers.yml,
+# prod_tanuh_webapp_servers.yml), each reached at its own <name>.vapt.avniproject.org.
+#   make vapt-configure-reporting
+#
+# Three plays because the metabase and tanuh_superset roles both feed the shared docker role
+# through app_container_* defaults; in one play the second role's defaults would not apply.
+
+- name: Metabase (VAPT)
+  hosts: reporting
+  become: yes
+  become_user: root
+  tags: [metabase]
+  vars_files:
+    - group_vars/basic_docker_vars.yml
+    - group_vars/metabase_docker_vars.yml
+    - group_vars/vapt_vars.yml
+  vars:
+    # 22 through the Instance Connect Endpoint; the rest from the load balancer.
+    # tanuh_webapp opens its own 8080.
+    ufw_allowed_ports: ["22", "3000", "8088"]
+  roles:
+    - base
+    - security
+    - metabase
+
+- name: Tanuh Superset (VAPT)
+  hosts: reporting
+  become: yes
+  become_user: root
+  tags: [tanuh_superset]
+  vars_files:
+    - group_vars/basic_docker_vars.yml
+    - group_vars/tanuh_superset_docker_vars.yml
+    - group_vars/vapt_vars.yml
+  roles:
+    # Pulls from production's registry: the instance role may pull avniproject/tanuh-superset,
+    # and the repository's own policy must admit this account.
+    - ecr_docker_auth
+    - tanuh_superset
+
+- name: tanuh-webapp (VAPT)
+  hosts: reporting
+  become: yes
+  become_user: root
+  tags: [tanuh_webapp]
+  vars_files:
+    - group_vars/vapt_vars.yml
+  vars:
+    update_apt_cache: yes
+  roles:
+    - tanuh_webapp

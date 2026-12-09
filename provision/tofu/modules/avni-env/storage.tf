@@ -139,6 +139,23 @@ data "aws_iam_policy_document" "media" {
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = ["${aws_s3_bucket.media[0].arn}/*"]
   }
+
+  # avni-server's Cognito admin calls (CognitoIdpService: create, enable, disable, delete and
+  # update users, set passwords) use the same static key as S3, so where the environment has a
+  # user pool this key must reach it. That pool only.
+  dynamic "statement" {
+    for_each = var.enable_cognito ? [1] : []
+    content {
+      sid = "ManageUsersInThePool"
+      actions = [
+        "cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:AdminEnableUser", "cognito-idp:AdminDisableUser",
+        "cognito-idp:AdminDeleteUser", "cognito-idp:AdminUpdateUserAttributes",
+        "cognito-idp:AdminGetUser",
+      ]
+      resources = [aws_cognito_user_pool.this[0].arn]
+    }
+  }
 }
 
 resource "aws_iam_user_policy" "media" {

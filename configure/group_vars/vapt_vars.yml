@@ -1,0 +1,183 @@
+---
+# VAPT environment (provision/tofu/envs/vapt): a public, production-like copy in the load-test
+# account for an outside security test, torn down afterwards.
+#
+# Modelled on prod_vars.yml, because the point is to look like production from the outside. The
+# differences are where the environment really differs -- its own database, Cognito pool, bucket
+# and hostnames -- and sizing, which is small because no load is expected. There is no New Relic:
+# nothing here is measured, and an agent reporting as production would pollute production's data.
+#
+# Secrets are passed in by the Makefile as vapt_* extra-vars (scripts/vapt-extra-vars.py), read
+# from Secrets Manager and SSM -- never written here. See the load-test vars for why they are not
+# Ansible lookups (boto3 in a forked worker segfaults on macOS).
+
+env: vapt
+
+# --- Where things are -------------------------------------------------------
+avni_appserver_app_url: "vapt.avniproject.org"
+avni_base_url: "https://vapt.avniproject.org"
+
+avni_server_db_host: "{{ vapt_db_host }}"
+avni_server_read_db_host: "{{ vapt_db_host }}"   # no read replica
+avni_server_db_port: "5432"
+avni_server_db_schema: "public"
+avni_server_db_user: "openchs"
+avni_server_db_password: "{{ vapt_db_password }}"
+
+# --- JVM ---------------------------------------------------------------------
+#
+# Production's flags with a heap that fits a t4g.small (2 GiB). Production runs -Xms2560m -Xmx5120m.
+avni_server_opts: >-
+  -Dlogging.file.name={{ avni_server_access_log_dir }}/chs.log
+  -Dlogging.logback.rollingpolicy.max-file-size=5mb
+  -Dlogging.logback.rollingpolicy.max-history=180
+  -Dserver.tomcat.accesslog.max-days=180
+  -Xms768m -Xmx1024m
+  -XX:MaxMetaspaceSize=384m -XX:CompressedClassSpaceSize=128m
+  -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath={{ avni_server_access_log_dir }}/
+  -XX:OnOutOfMemoryError="/bin/kill -9 %p"
+  -XX:ErrorFile={{ avni_server_access_log_dir }}/jvm.log
+  -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
+
+# Production's ETL heap; the t4g.medium has room for it.
+etl_server_opts: >-
+  -Xms1228m -Xmx1228m
+  -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=128m
+  -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/avni-etl-service/
+  -XX:OnOutOfMemoryError="/bin/kill -9 %p"
+  -XX:ErrorFile=/var/log/avni-etl-service/jvm.log
+  -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
+
+# --- Identity: Cognito, as production -----------------------------------------
+avni_idp_type: "cognito"
+avni_server_idp_type: "cognito"
+avni_server_cognito_user_pool_id: "{{ vapt_cognito_user_pool_id }}"
+avni_server_cognito_client_id: "{{ vapt_cognito_client_id }}"
+avni_server_keycloak_enabled: "false"
+avni_server_keycloak_url: ""
+avni_server_keycloak_client_secret: ""
+
+# --- Storage ------------------------------------------------------------------
+#
+# One static key for S3 and Cognito: avni-server uses OPENCHS_IAM_USER_* for both, never the
+# instance profile. The module scopes it to this environment's bucket and user pool.
+avni_server_media_bucket_name: "{{ vapt_media_bucket }}"
+avni_server_iam_username: ""
+avni_server_iam_access_key: "{{ vapt_media_access_key }}"
+avni_server_iam_secret_access_key: "{{ vapt_media_secret_key }}"
+
+# --- Outbound side effects: off ---------------------------------------------
+avni_server_msg91_authkey: ""
+lahi_glific_gcp_project_id: ""
+lahi_glific_gcp_dataset_name: ""
+lahi_schedule_cron: "-"
+avni_server_minio_enabled: "false"
+avni_server_minio_url: ""
+avni_server_minio_access_key: ""
+avni_server_minio_secret_access_key: ""
+avni_ai_server_url: ""
+avni_copilot_enabled: "false"
+avni_copilot_token: ""
+avni_copilot_form_validation_api_key: ""
+avni_server_bugsnag_api_key: ""
+avni_server_bugsnag_release_stage: "vapt"
+
+# --- Host firewall -------------------------------------------------------------
+#
+# 22 arrives through the Instance Connect Endpoint; 8021 from the load balancer. The reporting
+# play sets its own list.
+ufw_allowed_ports:
+  - "22"
+  - "8021"
+  - "8022"
+
+# --- Server settings, as production ----------------------------------------------
+avni_server_host: "localhost"
+avni_server_port: "8021"
+avni_server_mode: "live"
+avni_server_static_content_path: "/var/www/avni_server/"
+avni_server_access_log_dir: "/var/log/avni_server"
+auth_log_retention_weeks: 27
+avni_server_open_redirect_url: "https://play.google.com/store/apps/details?id=com.openchsclient"
+avni_server_show_sql: "false"
+avni_server_cache_max_entries: "100"
+avni_server_cache_ttl_seconds: "300"
+avni_server_cache_max_weight: "3000"
+avni_csrf_enabled: "false"
+avni_web_validhosts: ""
+openchs_csp_enabled: "false"
+openchs_csp_allowed_hosts: ""
+avni_enhanced_validation: "false"
+avni_blacklisted_urls_file_path: "/etc/avni_blacklisted_urls.json"
+avni_blacklisted_urls: '["/profile/**", "/manifest.json"]'
+avni_send_exception_in_response: "true"
+avni_webapp_timeout: "21600"
+avni_endpoint_end_of_life_1: "2024-09-27"
+avni_server_legacy_longitudinal_export_limit: "30000"
+avni_show_templates: "false"
+avni_default_org_user_db_password: ""
+avni_server_model_key_encryption_key: ""
+avni_server_storage_credentials_key: ""
+
+# --- Reporting ------------------------------------------------------------------
+avni_reporting_system_0_name: "Metabase Reports"
+avni_reporting_system_0_url: "https://metabase.vapt.avniproject.org"
+avni_reporting_system_1_name: ""
+avni_reporting_system_1_url: ""
+avni_reporting_system_2_name: "Superset Reports"
+avni_reporting_system_2_url: "https://superset.vapt.avniproject.org/login/"
+
+# Metabase self-service (avni-server creating each organisation's Metabase connection) needs an
+# API key, which exists only once Metabase is set up. Off until then; turning it on is setting
+# vapt_metabase_api_key and this flag.
+avni_reporting_metabase_self_service_enabled: "{{ 'true' if (vapt_metabase_api_key | default('')) else 'false' }}"
+avni_reporting_metabase_api_url: "https://metabase.vapt.avniproject.org/api"
+avni_reporting_metabase_api_key: "{{ vapt_metabase_api_key | default('') }}"
+# Metabase's own application database, which avni-server also reads directly (production:
+# reportingdb on serverdb).
+metabase_db_url: "jdbc:postgresql://{{ vapt_db_host }}:5432/reportingdb"
+metabase_db_user: "reporting_user"
+metabase_db_password: "{{ vapt_metabase_db_password }}"
+
+# --- ETL ------------------------------------------------------------------------
+etl_appserver_app_url: "vapt.avniproject.org"
+etl_appserver_db_url: "jdbc:postgresql://{{ vapt_db_host }}:5432/openchs"
+etl_appserver_db_password: "{{ vapt_db_password }}"
+etl_allowed_origins: "https://vapt.avniproject.org"
+etl_bucket_name: "{{ vapt_media_bucket }}"
+etl_bucket_access_key: "{{ vapt_media_access_key }}"
+etl_bucket_access_secret_key: "{{ vapt_media_secret_key }}"
+etl_cognito_client_id: "{{ vapt_cognito_client_id }}"
+etl_cognito_user_pool: "{{ vapt_cognito_user_pool_id }}"
+bugsnag_api_key: ""
+bugsnag_stage: "vapt"
+scheduled_job_trigger_misfire_threshold: "4800000"
+scheduled_job_repeat_interval: "360"
+
+# --- Reporting host: Metabase ---------------------------------------------------
+mb_db_dbname: "reportingdb"
+mb_db_user: "reporting_user"
+mb_db_pass: "{{ vapt_metabase_db_password }}"
+mb_db_host: "{{ vapt_db_host }}"
+mb_encryption_secret_key: "{{ vapt_metabase_encryption_key }}"
+# metabase_docker_vars.yml maps a production database name to a production address.
+metabase_container_etc_hosts: {}
+docker_apt_release: "{{ ansible_distribution_release }}"
+
+# --- Reporting host: Tanuh Superset -----------------------------------------------
+# Superset's own metadata database. Tanuh's reporting data stays unconnected, as production's
+# tanuh_reporting_db is not part of this environment.
+tanuh_superset_db_dbname: "superset"
+tanuh_superset_db_user: "superset_user"
+tanuh_superset_db_pass: "{{ vapt_superset_db_password }}"
+tanuh_superset_db_host: "{{ vapt_db_host }}"
+tanuh_superset_secret_key: "{{ vapt_superset_secret_key }}"
+tanuh_superset_admin_username: "admin"
+tanuh_superset_admin_password: "{{ vapt_superset_admin_password }}"
+tanuh_superset_admin_email: "avni@samanvayfoundation.org"
+
+# --- Reporting host: tanuh-webapp -------------------------------------------------
+# Production's release, proxying to this environment's Avni instead of app.avniproject.org.
+tanuh_webapp_git_ref: v1.12.3
+tanuh_webapp_avni_proxy_target: https://vapt.avniproject.org
+tanuh_webapp_server_name: tanuh.vapt.avniproject.org

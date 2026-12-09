@@ -1,0 +1,24 @@
+# Dynamic inventory for the VAPT environment (provision/tofu/envs/vapt).
+#
+# Same approach as inventory/loadtest: no host has a public address, so hosts are
+# reached by instance ID through the Instance Connect Endpoint, and found by the
+# Environment and Role tags the OpenTofu module sets -- the environment is torn
+# down after the test, so instance IDs are not worth recording.
+---
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-south-1
+
+filters:
+  tag:Environment: vapt
+  instance-state-name: running
+
+hostnames:
+  - instance-id
+
+groups:
+  avniservers: tags.Role == 'avni-server'
+  etlservers: tags.Role == 'avni-etl'
+  # Metabase, Tanuh's Superset and tanuh-webapp, as production's shared Tanuh host.
+  reporting: tags.Role == 'reporting'

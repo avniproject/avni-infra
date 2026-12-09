@@ -23,6 +23,7 @@ PROXY="${AVNI_EICE_PROXY:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../configure/s
 LOCAL_PORT="${AVNI_DB_LOCAL_PORT:-15432}"
 DB_USER="${AVNI_DB_USER:-openchs}"
 DB_NAME="${AVNI_DB_NAME:-openchs}"
+# Which environment's app host carries the tunnel (its Environment tag). VAPT: AVNI_ENVIRONMENT=vapt.
 
 [ -n "${AWS_ACCESS_KEY_ID:-}" ] || {
   echo "No AWS credentials in the environment." >&2
@@ -38,7 +39,7 @@ SECRET_ARN=$(tofu -chdir="$TOFU_DIR" output -raw db_master_secret_arn)
 # goes through it. Discovered by tag rather than hardcoded: instance IDs change
 # on every rebuild.
 APP_ID=$(aws ec2 describe-instances \
-  --filters "Name=tag:Environment,Values=loadtest" "Name=tag:Role,Values=avni-server" \
+  --filters "Name=tag:Environment,Values=${AVNI_ENVIRONMENT:-loadtest}" "Name=tag:Role,Values=avni-server" \
             "Name=instance-state-name,Values=running" \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)
 [ -n "$APP_ID" ] && [ "$APP_ID" != "None" ] || { echo "no running avni-server host found" >&2; exit 1; }

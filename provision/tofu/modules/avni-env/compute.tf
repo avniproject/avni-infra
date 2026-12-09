@@ -28,6 +28,13 @@ data "aws_ssm_parameter" "ubuntu" {
   name = "/aws/service/canonical/ubuntu/server/${var.ubuntu_release}/stable/current/arm64/hvm/ebs-gp2/ami-id"
 }
 
+# x86 only where a host must run an image published for amd64 alone -- Tanuh's Superset is built
+# for linux/amd64 only. Looked up only when a host asks for it.
+data "aws_ssm_parameter" "ubuntu_amd64" {
+  count = var.enable_reporting_host && var.reporting_architecture == "amd64" ? 1 : 0
+  name  = "/aws/service/canonical/ubuntu/server/${var.ubuntu_release}/stable/current/amd64/hvm/ebs-gp2/ami-id"
+}
+
 resource "aws_key_pair" "break_glass" {
   count = var.ssh_public_key == null ? 0 : 1
 
@@ -110,6 +117,7 @@ locals {
         sg          = aws_security_group.reporting[0].id
         public      = false
         monitoring  = false
+        arch        = var.reporting_architecture
       }
     } : {},
     var.enable_loader ? {
@@ -130,7 +138,8 @@ locals {
 resource "aws_instance" "host" {
   for_each = local.hosts
 
-  ami           = data.aws_ssm_parameter.ubuntu.value
+  # Graviton unless the host says otherwise (only the reporting host can).
+  ami           = lookup(each.value, "arch", "arm64") == "amd64" ? data.aws_ssm_parameter.ubuntu_amd64[0].value : data.aws_ssm_parameter.ubuntu.value
   instance_type = each.value.instance_type
 
   subnet_id              = each.value.public ? aws_subnet.public[0].id : aws_subnet.private[0].id

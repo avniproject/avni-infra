@@ -34,15 +34,17 @@ module "avni_env" {
   #                with no real load. The JVM heap is set to fit in the Ansible vars, not left at
   #                production's size.
   #   avni-etl     t4g.medium (2 vCPU, 4 GiB) -- builds the reporting schemas Metabase and Superset read
-  #   reporting    t4g.large  (2 vCPU, 8 GiB) -- Metabase and Superset in Docker, tanuh-webapp's nginx
+  #   reporting    t3.large   (2 vCPU, 8 GiB) -- Metabase and Superset in Docker, tanuh-webapp's nginx
   #   database     db.t4g.medium (2 vCPU, 4 GiB) -- the smallest burstable class with Performance
   #                Insights, which the module turns on; micro and small do not support it
-  app_instance_class       = "t4g.small"
-  app_instance_count       = 1
-  enable_etl               = true
-  etl_instance_class       = "t4g.medium"
-  enable_reporting_host    = true
-  reporting_instance_class = "t4g.large"
+  app_instance_class    = "t4g.small"
+  app_instance_count    = 1
+  enable_etl            = true
+  etl_instance_class    = "t4g.medium"
+  enable_reporting_host = true
+  # x86: Tanuh's Superset image is published for linux/amd64 only. t3, as production's Tanuh host.
+  reporting_architecture   = "amd64"
+  reporting_instance_class = "t3.large"
   reporting_hostnames = {
     tanuh    = 8080 # tanuh-webapp, host nginx (production's port for it)
     metabase = 3000 # metabase/metabase in Docker

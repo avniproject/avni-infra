@@ -618,3 +618,111 @@ loadtest-configure-etl: check-loadtest-version check-loadtest-outputs loadtest-f
 	  $(LOADTEST_VAULT_ARG) \
 	  --extra-vars @$(LOADTEST_VARS_JSON) \
 	  --extra-vars '{"install_jdk":"true","java_apt_package":"openjdk-17-jdk"}'
+
+# =============================================================================
+# VAPT environment (../provision/tofu/envs/vapt)
+#
+# A public, production-like copy in the load-test account for an outside security test, torn
+# down afterwards. Same machinery as load-test -- dynamic inventory, Instance Connect tunnel,
+# secrets fetched before Ansible starts -- with production's builds:
+#
+#   avni-server 5e471f433 (18.3)   avni-webapp 30cf3fcf9 (v18.3.0)   avni-etl 2c9bbd13c (v18.3.0)
+#
+# the commits of the last successful PROD_deploy / PRODUCTION_deploy on CircleCI. Their CircleCI
+# artefacts are copied into the environment's bucket (vapt-publish) so a redeploy does not depend
+# on CircleCI's artefact retention.
+#
+# Credentials in the environment, from the Identity Center profile:
+#   eval "$(aws configure export-credentials --profile avni-load-test-sso --format env)"
+#
+# First deploy, in order:
+#   make vapt-publish            copy production's builds into the bucket (once)
+#   make vapt-db-bootstrap       extensions, roles, reporting databases   <- run by a person
+#   make vapt-configure-server   Flyway builds the schema on first start
+#   make vapt-db-bootstrap       again: grants on the migrated tables     <- run by a person
+#   make vapt-configure-etl
+#   make vapt-configure-reporting
+# =============================================================================
+
+VAPT_ACCOUNT     := 936573213727
+VAPT_TF_DIR      ?= ../provision/tofu/envs/vapt
+VAPT_INV         := inventory/vapt/aws_ec2.yml
+VAPT_WORK        := /tmp/avni-vapt-deployables
+VAPT_VARS_JSON    = $(VAPT_WORK)/extra-vars.json
+VAPT_BUCKET      := s3://avni-vapt-$(VAPT_ACCOUNT)/deployables
+VAPT_SERVER_BUILD ?= 5e471f433
+VAPT_WEBAPP_BUILD ?= 30cf3fcf9
+VAPT_ETL_BUILD    ?= 2c9bbd13c
+# CircleCI artefacts of those builds (build jobs 28136, 23980 and 4642).
+VAPT_SERVER_URL  := https://output.circle-artifacts.com/output/job/e746eeaf-3e9a-4c9b-bbf8-67e6421eb604/artifacts/0/~/artifacts/avni-server-0.0.1-SNAPSHOT.jar
+VAPT_WEBAPP_URL  := https://output.circle-artifacts.com/output/job/5e6060f6-b92e-4f0d-9c4e-97d702f674b9/artifacts/0/~/artifacts/avni-webapp.tgz
+VAPT_ETL_URL     := https://output.circle-artifacts.com/output/job/17564b62-67ba-4c04-9c1f-ed84b6570300/artifacts/0/~/artifacts/avni-etl.jar
+VAPT_ANSIBLE_ENV := OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+
+check-vapt-creds:
+	@test -n "$$AWS_ACCESS_KEY_ID" || \
+	  (echo "No AWS credentials in the environment."; \
+	   echo '  eval "$$(aws configure export-credentials --profile avni-load-test-sso --format env)"'; exit 1)
+	@acct=$$(aws sts get-caller-identity --query Account --output text 2>/dev/null); \
+	 test "$$acct" = "$(VAPT_ACCOUNT)" || \
+	  (echo "Credentials are for account '$$acct', not the load-test account $(VAPT_ACCOUNT)."; exit 1)
+
+# Secrets and OpenTofu outputs, written to a file only this user can read.
+vapt-vars: check-vapt-creds
+	@mkdir -p $(VAPT_WORK)
+	@umask 077; AVNI_TOFU_DIR=$(VAPT_TF_DIR) AVNI_WORK=$(VAPT_WORK) \
+	  python3 scripts/vapt-extra-vars.py > $(VAPT_VARS_JSON).new && mv $(VAPT_VARS_JSON).new $(VAPT_VARS_JSON)
+
+vapt-hosts: check-vapt-creds
+	@$(VAPT_ANSIBLE_ENV) ansible-inventory -i $(VAPT_INV) --graph
+
+vapt-ping: check-vapt-creds
+	@$(VAPT_ANSIBLE_ENV) ansible -i $(VAPT_INV) all -m ping
+
+## Copy production's builds from CircleCI into the environment's bucket. Once.
+vapt-publish: check-vapt-creds
+	@mkdir -p $(VAPT_WORK)
+	curl -sfL -o $(VAPT_WORK)/avni-server.jar '$(VAPT_SERVER_URL)'
+	curl -sfL -o $(VAPT_WORK)/avni-webapp.tgz '$(VAPT_WEBAPP_URL)'
+	curl -sfL -o $(VAPT_WORK)/avni-etl.jar '$(VAPT_ETL_URL)'
+	aws s3 cp $(VAPT_WORK)/avni-server.jar $(VAPT_BUCKET)/avni-server-$(VAPT_SERVER_BUILD).jar
+	aws s3 cp $(VAPT_WORK)/avni-webapp.tgz $(VAPT_BUCKET)/avni-webapp-$(VAPT_WEBAPP_BUILD).tgz
+	aws s3 cp $(VAPT_WORK)/avni-etl.jar $(VAPT_BUCKET)/avni-etl-$(VAPT_ETL_BUILD).jar
+
+vapt-fetch: check-vapt-creds
+	@mkdir -p $(VAPT_WORK)
+	aws s3 cp --only-show-errors $(VAPT_BUCKET)/avni-server-$(VAPT_SERVER_BUILD).jar $(VAPT_WORK)/avni-server.jar
+	aws s3 cp --only-show-errors $(VAPT_BUCKET)/avni-webapp-$(VAPT_WEBAPP_BUILD).tgz $(VAPT_WORK)/avni-webapp.tgz
+	aws s3 cp --only-show-errors $(VAPT_BUCKET)/avni-etl-$(VAPT_ETL_BUILD).jar $(VAPT_WORK)/avni-etl.jar
+
+## Extensions, roles and the reporting databases, through a tunnel via the app host.
+## Run by a person, before the first server start and again after it.
+vapt-db-bootstrap: vapt-vars
+	@set -a; eval "$$(python3 -c 'import json,shlex;d=json.load(open("$(VAPT_VARS_JSON)"));print("VAPT_METABASE_DB_PASSWORD="+shlex.quote(d["vapt_metabase_db_password"]));print("VAPT_SUPERSET_DB_PASSWORD="+shlex.quote(d["vapt_superset_db_password"]))')"; set +a; \
+	AVNI_ENVIRONMENT=vapt AVNI_TOFU_DIR=$(abspath $(VAPT_TF_DIR)) \
+	AVNI_DB_SQL=$(abspath ../provision/scripts/vapt-db-bootstrap.sql) AVNI_DB_LOCAL_PORT=15433 \
+	bash ../provision/scripts/db-bootstrap.sh
+
+## avni-server with avni-webapp.
+vapt-configure-server: vapt-vars vapt-fetch
+	APPLICATION_ZIP_PATH=$(VAPT_WORK)/ APPLICATION_ZIP_FILE_NAME=avni-server.jar \
+	WEBAPP_ZIP_PATH=$(VAPT_WORK)/ WEBAPP_ZIP_FILE_NAME=avni-webapp.tgz \
+	$(VAPT_ANSIBLE_ENV) ansible-playbook vapt_avni_servers.yml -i $(VAPT_INV) \
+	  --extra-vars @$(VAPT_VARS_JSON) \
+	  --extra-vars '{"install_jdk":true,"java_apt_package":"openjdk-21-jdk","application_user":"avni-server-user"}' \
+	  $(EXTRA_ARGS)
+
+vapt-configure-etl: vapt-vars vapt-fetch
+	APPLICATION_ZIP_PATH=$(VAPT_WORK)/ APPLICATION_ZIP_FILE_NAME=avni-etl.jar \
+	$(VAPT_ANSIBLE_ENV) ansible-playbook vapt_etl_servers.yml -i $(VAPT_INV) \
+	  --extra-vars @$(VAPT_VARS_JSON) \
+	  --extra-vars '{"install_jdk":true,"java_apt_package":"openjdk-17-jdk"}' \
+	  $(EXTRA_ARGS)
+
+## Metabase, Tanuh Superset and tanuh-webapp. Superset needs production's ECR repository policy
+## to admit this account. metabase_db_trigger is skipped, as on production's first run: the table
+## it guards exists only once Metabase has started.
+vapt-configure-reporting: vapt-vars
+	$(VAPT_ANSIBLE_ENV) ansible-playbook vapt_reporting_servers.yml -i $(VAPT_INV) \
+	  --extra-vars @$(VAPT_VARS_JSON) --skip-tags metabase_db_trigger \
+	  $(EXTRA_ARGS)

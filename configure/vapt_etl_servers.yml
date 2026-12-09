@@ -1,0 +1,18 @@
+---
+# avni-etl, as production (prod_etl_servers.yml) less New Relic.
+#   make vapt-configure-etl
+- name: Configure etl servers (VAPT)
+  hosts: etlservers
+  become: yes
+  become_user: root
+  remote_user: "{{ etl_appserver_user }}"
+  vars:
+    update_apt_cache: yes
+  vars_files:
+    - group_vars/basic_vars.yml
+    - group_vars/vapt_vars.yml
+  roles:
+    - base
+    - security
+    - jdk
+    - etl_appserver

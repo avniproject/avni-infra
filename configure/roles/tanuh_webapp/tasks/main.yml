@@ -9,6 +9,7 @@
       - ca-certificates
       - nginx
       - dnsutils   # dig, used by the upstream DNS watchdog
+      - acl        # setfacl: Ansible needs it to run the checkout and build as the build user
     state: present
     update_cache: "{{ update_apt_cache | default(false) }}"
 
