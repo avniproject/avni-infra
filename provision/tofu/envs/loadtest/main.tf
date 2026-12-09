@@ -3,6 +3,10 @@ module "avni_env" {
 
   environment = "loadtest"
 
+  # Between campaigns the database sits stopped, and AWS restarts it every seven days. Stop it
+  # again automatically (db-autostop.tf).
+  enable_db_autostop = true
+
   # The addresses permitted to reach the application port. This is the only
   # input that changes between RUNS rather than between environments, and it is
   # the whole isolation control for that port — the server runs with

@@ -203,6 +203,12 @@ variable "db_multi_az" {
   default     = false
 }
 
+variable "enable_db_autostop" {
+  description = "Stop the database again when AWS restarts it after seven days stopped (db-autostop.tf): an EventBridge rule on RDS-EVENT-0154 and a small Step Functions state machine. For environments that sit stopped between uses."
+  type        = bool
+  default     = false
+}
+
 variable "enable_read_replica" {
   description = "Production has one. Note it is a db.t4g.medium — half the primary's memory — and runs its own parameter group."
   type        = bool
