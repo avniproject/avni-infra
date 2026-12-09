@@ -63,8 +63,9 @@ module "avni_env" {
   enable_injector = false
 
   # Sign-in as production: Cognito, with the SRP flow avni-client and avni-webapp use.
-  enable_cognito              = true
-  cognito_explicit_auth_flows = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"]
+  enable_cognito = true
+  # As production's openchs client.
+  cognito_explicit_auth_flows = ["ALLOW_CUSTOM_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
 
   # Tanuh's Superset image lives in the production account's ECR. Its repository policy must also
   # allow this account to pull (a change in the production account).
