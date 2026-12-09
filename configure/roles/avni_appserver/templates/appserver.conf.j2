@@ -43,6 +43,9 @@ export AVNI_ENHANCED_VALIDATION={{avni_enhanced_validation}}
 export AVNI_BLACKLISTED_URLS_FILE={{avni_blacklisted_urls_file_path}}
 export AVNI_SEND_EXCEPTION_IN_RESPONSE={{avni_send_exception_in_response}}
 export AVNI_WEBAPP_TIMEOUT={{avni_webapp_timeout}}
+{% if avni_custom_query_timeout is defined %}
+export AVNI_CUSTOM_QUERY_TIMEOUT={{avni_custom_query_timeout}}
+{% endif %}
 export AVNI_ENDPOINT_END_OF_LIFE_1={{avni_endpoint_end_of_life_1}}
 export AVNI_LEGACY_LONGITUDINAL_EXPORT_LIMIT={{avni_server_legacy_longitudinal_export_limit}}
 export AVNI_REPORTING_SYSTEM_0_NAME="{{avni_reporting_system_0_name}}"

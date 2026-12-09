@@ -70,6 +70,8 @@ avni_blacklisted_urls: '["/profile/**", "/manifest.json"]'
 avni_blacklisted_urls_file_path: "/etc/avni_blacklisted_urls.json"
 avni_send_exception_in_response: "true"
 avni_webapp_timeout: "21600"
+# Custom query API timeout, in seconds (server default 3). Large RWB orgs run nudge queries near 3 s: https://github.com/avniproject/avni-product-ops/issues/414
+avni_custom_query_timeout: "10"
 avni_server_legacy_longitudinal_export_limit: "30000"
 
 newrelic_app_name: "avni"
