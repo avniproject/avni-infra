@@ -7,6 +7,8 @@
   remote_user: "{{ int_appserver_user }}"
   vars:
     update_apt_cache: yes
+    # The integration admin app answers only from the server; admins use a Session Manager tunnel to 6013.
+    int_admin_public: false
   vars_files:
     - group_vars/basic_vars.yml
     - group_vars/prerelease_vars.yml
