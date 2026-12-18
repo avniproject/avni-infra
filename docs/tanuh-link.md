@@ -17,7 +17,7 @@ Each environment stays on its own: Tanuh staging's databases get endpoints in Av
 
 ## Adding an endpoint
 
-You need an `AvniOpsAdmin` session (`aws sso login --sso-session samanvay`, profile `avni-admin`), and from Tanuh's admin, the outputs of their apply: `resource_share_arn`, `availability_zone_ids`, and for the database, `resource_configuration_arn`, `hostname` and `port`.
+You need AWS CLI v2, recent enough to know `--vpc-endpoint-type Resource`: if `aws ec2 create-vpc-endpoint help` does not list `--resource-configuration-arn`, update the CLI. You need an `AvniOpsAdmin` session (`aws sso login --sso-session samanvay`, profile `avni-admin`), and from Tanuh's admin, the outputs of their apply: `resource_share_arn`, `availability_zone_ids`, and for the database, `resource_configuration_arn`, `hostname` and `port`.
 
 ```bash
 export AWS_PROFILE=avni-admin
@@ -47,12 +47,13 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
    ETL_SG=<the staging ETL host's security group>
    ```
 
-3. **Pick two private subnets in the gateway's zones.** At least one must be in one of `availability_zone_ids`. Zone names differ between accounts, so match zone IDs:
+3. **Pick two private subnets, in different zones.** An endpoint takes at most one subnet in each zone, and at least one of the two must be in one of `availability_zone_ids`. Zone names differ between accounts, so match zone IDs:
 
    ```bash
    aws ec2 describe-subnets --filters Name=vpc-id,Values=$VPC \
      --query 'Subnets[].[SubnetId,AvailabilityZoneId,MapPublicIpOnLaunch,Tags[?Key==`Name`]|[0].Value]' --output text
-   SUBNETS="<subnet> <subnet>"
+   SUBNET_A=<subnet>
+   SUBNET_B=<subnet in another zone>
    ```
 
 4. **Check the VPC resolves private names.** Both must be `true`; the endpoint's DNS needs them.
@@ -80,12 +81,18 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
 
    ```bash
    aws ec2 create-vpc-endpoint --vpc-endpoint-type Resource --vpc-id $VPC \
-     --subnet-ids $SUBNETS --security-group-ids $SG \
+     --subnet-ids $SUBNET_A $SUBNET_B --security-group-ids $SG \
      --resource-configuration-arn $CONFIG --private-dns-enabled \
      --tag-specifications "ResourceType=vpc-endpoint,Tags=[{Key=Name,Value=$NAME},{Key=ManagedBy,Value=hand: avni-infra docs/tanuh-link.md}]"
    ```
 
    Wait until `aws ec2 describe-vpc-endpoints --filters Name=tag:Name,Values=$NAME --query 'VpcEndpoints[0].State'` says `available`.
+
+   Then, on the ETL host, `getent hosts <hostname>` must give private addresses in this VPC's subnets. If it gives an address in Tanuh's range instead, private DNS did not cover the RDS hostname: delete the endpoint and make it again with the hostname named, adding this to the command above:
+
+   ```bash
+     --dns-options "PrivateDnsPreference=SPECIFIED_DOMAINS_ONLY,PrivateDnsSpecifiedDomains=<hostname>"
+   ```
 
 7. **Let the ETL host out to it**, if its security group limits what it sends. Skip this when the group allows all outbound traffic:
 
@@ -100,7 +107,7 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
 
 ## Taking one away
 
-Delete the endpoint (`aws ec2 delete-vpc-endpoints --vpc-endpoint-ids <id>`), then its security group, and the ETL host's outbound rule if step 7 added one. Take its row out of the table. Tanuh can also cut the link from their side at any time.
+Delete the endpoint (`aws ec2 delete-vpc-endpoints --vpc-endpoint-ids <id>`). Its network interfaces take a few minutes to go, and until they have, deleting its security group fails with `DependencyViolation`: wait until `aws ec2 describe-vpc-endpoints --vpc-endpoint-ids <id>` no longer finds it, or shows `deleted`. Then delete its security group, and the ETL host's outbound rule if step 7 added one. Take its row out of the table. Tanuh can also cut the link from their side at any time.
 
 ## Who can change it
 
