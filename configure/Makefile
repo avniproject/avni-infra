@@ -201,19 +201,6 @@ metabase-staging: check-vault-pwd-file
 metabase-prod: check-vault-pwd-file
 	ansible-playbook prod_metabase_servers.yml -i inventory/prod --vault-password-file ${VAULT_PASSWORD_FILE}
 
-# Tanuh-branded Metabase deployment.
-# First run: invoke with `make tanuh-metabase-prod EXTRA_ARGS="--skip-tags metabase_db_trigger"`
-# until Metabase has finished first-start migrations; then re-run with
-# `EXTRA_ARGS="--tags metabase_db_trigger"` to install the schedule-protection trigger.
-tanuh-metabase-prod: check-vault-pwd-file
-	@TAG=$$(cat ../reportingSystem/tanuh-metabase/VERSION); \
-	echo "Verifying ECR image avniproject/tanuh-metabase:$$TAG is present..."; \
-	aws ecr describe-images --region ap-south-1 \
-		--repository-name avniproject/tanuh-metabase \
-		--image-ids imageTag=$$TAG > /dev/null \
-		|| (echo "Image tag $$TAG not found in ECR. Build/push it first (CI tag push or local make push-image)." && exit 1)
-	ansible-playbook prod_tanuh_metabase_servers.yml -i inventory/prod --vault-password-file ${VAULT_PASSWORD_FILE} $(EXTRA_ARGS)
-
 # Tanuh-branded Superset deployment (second reporting container on the same
 # Tanuh EC2 as Metabase, port 8088). Image tag is consumed from the external
 # build repo and pinned in group_vars/tanuh_superset_docker_vars.yml.
