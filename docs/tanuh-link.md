@@ -1,6 +1,6 @@
 # The link to Tanuh's databases
 
-A private, one-way connection from one of Avni's VPCs to a database in a Tanuh AWS account, without the public internet. The first use is the SAMVIT feed: Avni's staging ETL host writes reporting data, with personal details removed, into the SAMVIT programme dashboard's staging database in `tanuh-staging` (234432913930).
+A private, one-way connection from one of Avni's VPCs to a database in a Tanuh AWS account, without the public internet. The first use is the SAMVIT feed: Avni's prod ETL host writes reporting data, with personal details removed, into the SAMVIT programme dashboard's staging database in `tanuh-staging` (234432913930).
 
 Tanuh's side is in code: [`tanuh-samanvay-infra/docs/avni-link.md`](https://github.com/TANUH-AI/tanuh-samanvay-infra/blob/main/docs/avni-link.md) has the design, the checks and who can change what. **Avni's side is made by hand**, like the rest of this account: these are the steps, and the table at the end records what exists.
 
@@ -13,7 +13,11 @@ For each Tanuh database, in the one Avni VPC that needs it:
 
 Connections can only start from Avni's side. Tanuh cannot reach this account through the link.
 
-Each environment stays on its own: Tanuh staging's databases get endpoints in Avni's staging VPC only, Tanuh prod's in Avni's prod VPC only. From a VPC without an endpoint, the hostname resolves to an address in Tanuh's VPC that nothing routes to.
+**Every endpoint goes in Avni's prod VPC.** Tanuh's organisations are all on Avni's prod environment, the ones whose data goes to Tanuh's staging as well as those for Tanuh's prod, so the feed runs there. Tanuh staging's databases and, later, Tanuh prod's both get their endpoints in the prod VPC, and no other Avni VPC gets one. From a VPC without an endpoint, the hostname resolves to an address in Tanuh's VPC that nothing routes to.
+
+Inside the prod VPC, only the logins keep Tanuh's staging and prod data apart: the feed for each organisation is given the logins of the one Tanuh database its data goes to.
+
+**These are changes to Avni's prod VPC**, and step 7 may change the prod ETL host's security group. Make them as you would any other prod change.
 
 ## Adding an endpoint
 
@@ -37,14 +41,14 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
 
    No invitation means RAM's sharing with the Organization is on and the share arrived without one. Either way, `aws ram list-resources --resource-owner OTHER-ACCOUNTS` then lists the configuration.
 
-2. **Find the environment's VPC and ETL host.** For staging, the staging ETL host:
+2. **Find the prod VPC and the prod ETL host:**
 
    ```bash
    aws ec2 describe-instances --filters Name=instance-state-name,Values=running \
      --query 'Reservations[].Instances[].[Tags[?Key==`Name`]|[0].Value,InstanceId,VpcId,SecurityGroups[].GroupId]' \
      --output text
-   VPC=<the staging VPC's ID>
-   ETL_SG=<the staging ETL host's security group>
+   VPC=<the prod VPC's ID>
+   ETL_SG=<the prod ETL host's security group>
    ```
 
 3. **Pick two private subnets, in different zones.** An endpoint takes at most one subnet in each zone, and at least one of the two must be in one of `availability_zone_ids`. Zone names differ between accounts, so match zone IDs:
@@ -117,4 +121,4 @@ Avni's admins (`AvniOpsAdmin`), by hand, following these steps. Tanuh's admins c
 
 | Avni VPC | Tanuh database | Endpoint | Security group | Subnets | Made by, on |
 |---|---|---|---|---|---|
-| staging | `samvit-dashboard-staging` in `tanuh-staging` | not yet | | | |
+| prod | `samvit-dashboard-staging` in `tanuh-staging` | not yet | | | |
