@@ -48,8 +48,10 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
      --query 'Reservations[].Instances[].[Tags[?Key==`Name`]|[0].Value,InstanceId,VpcId,SecurityGroups[].GroupId]' \
      --output text
    VPC=<the prod VPC's ID>
-   ETL_SG=<the prod ETL host's security group>
+   ETL_IP=<the prod ETL host's private IP>
    ```
+
+   The prod ETL host is `prod integration`. Its security groups are shared with other hosts (`server-sg` with `Prod machine`), so the endpoint lets the host in by its private IP, not by a group. If the host is replaced and its IP changes, change the endpoint's rule to match.
 
 3. **Pick two private subnets, in different zones.** An endpoint takes at most one subnet in each zone, and at least one of the two must be in one of `availability_zone_ids`. Zone names differ between accounts, so match zone IDs:
 
@@ -76,7 +78,7 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
      --description "The link to Tanuh: in from the ETL host only. avni-infra docs/tanuh-link.md" \
      --query GroupId --output text)
    aws ec2 authorize-security-group-ingress --group-id $SG \
-     --ip-permissions "IpProtocol=tcp,FromPort=$PORT,ToPort=$PORT,UserIdGroupPairs=[{GroupId=$ETL_SG}]"
+     --ip-permissions "IpProtocol=tcp,FromPort=$PORT,ToPort=$PORT,IpRanges=[{CidrIp=$ETL_IP/32,Description=prod integration (ETL)}]"
    aws ec2 revoke-security-group-egress --group-id $SG \
      --ip-permissions 'IpProtocol=-1,IpRanges=[{CidrIp=0.0.0.0/0}]'
    ```
@@ -92,20 +94,22 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
 
    Wait until `aws ec2 describe-vpc-endpoints --filters Name=tag:Name,Values=$NAME --query 'VpcEndpoints[0].State'` says `available`.
 
+   The first endpoint, in December 2026, needed nothing more: the default private DNS setting covered the RDS hostname, and AWS made a private hosted zone for it on the VPC.
+
    Then, on the ETL host, `getent hosts <hostname>` must give private addresses in this VPC's subnets. If it gives an address in Tanuh's range instead, private DNS did not cover the RDS hostname: delete the endpoint and make it again with the hostname named, adding this to the command above:
 
    ```bash
      --dns-options "PrivateDnsPreference=SPECIFIED_DOMAINS_ONLY,PrivateDnsSpecifiedDomains=<hostname>"
    ```
 
-7. **Let the ETL host out to it**, if its security group limits what it sends. Skip this when the group allows all outbound traffic:
+7. **Let the ETL host out to it**, if one of its security groups limits what it sends. Skip this when any of them allows all outbound traffic, as all of `prod integration`'s do:
 
    ```bash
-   aws ec2 authorize-security-group-egress --group-id $ETL_SG \
+   aws ec2 authorize-security-group-egress --group-id <the ETL host's security group> \
      --ip-permissions "IpProtocol=tcp,FromPort=$PORT,ToPort=$PORT,UserIdGroupPairs=[{GroupId=$SG}]"
    ```
 
-8. **Run the checks** in Tanuh's doc, [Checking it](https://github.com/TANUH-AI/tanuh-samanvay-infra/blob/main/docs/avni-link.md#checking-it), on the ETL host, including the one from a VPC without the endpoint.
+8. **Run the checks** in Tanuh's doc, [Checking it](https://github.com/TANUH-AI/tanuh-samanvay-infra/blob/main/docs/avni-link.md#checking-it), on the ETL host, including the one from a VPC without the endpoint (`staging integration`, in the staging VPC). The hosts run the SSM agent, so `aws ssm send-command --document-name AWS-RunShellScript` runs them without a login.
 
 9. **Record what you made** in the table below, in a pull request on this repository.
 
@@ -121,4 +125,4 @@ Avni's admins (`AvniOpsAdmin`), by hand, following these steps. Tanuh's admins c
 
 | Avni VPC | Tanuh database | Endpoint | Security group | Subnets | Made by, on |
 |---|---|---|---|---|---|
-| prod | `samvit-dashboard-staging` in `tanuh-staging` | not yet | | | |
+| prod (`vpc-2300a74b`) | `samvit-dashboard-staging` in `tanuh-staging` | `vpce-0d6d651d5912f130c` | `sg-02ea3751acc4cc38b`, in from `prod integration` (10.100.1.136) | `subnet-7d822f15` (aps1-az1), `subnet-9e3f23d3` (aps1-az3) | Joy, 21 Dec 2026 |
