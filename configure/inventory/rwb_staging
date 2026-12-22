@@ -1,8 +1,23 @@
 [avniservers]
-ssh.staging.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/rwb-infra.pem
+ssh.staging.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-00b50ac6e8413fdca
 
 [etlservers]
-etl-staging.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/rwb-infra.pem
+etl-staging.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0b9dc7b3e65a44aec
 
 [jasperservers]
-jasper.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 ansible_ssh_private_key_file=~/.ssh/rwb-infra.pem
+jasper.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-074eac2e08fe73cc0
+
+# Hosts reached over AWS Session Manager in RWB's account (730335671779), as in inventory/prod.
+# Laptops use the avni-rwb profile from configure/laptop/install.sh, or AVNI_AWS_PROFILE if set.
+# CircleCI names no profile and uses the role its job has already assumed.
+[ssm_proxied:children]
+avniservers
+etlservers
+jasperservers
+
+[ssm_proxied:vars]
+rwb_aws_profile={{ lookup('env', 'AVNI_AWS_PROFILE') | default('' if lookup('env', 'CIRCLECI') == 'true' else 'avni-rwb', true) }}
+ansible_ssh_common_args='-o ProxyCommand="env AVNI_AWS_PROFILE={{ rwb_aws_profile }} {{ playbook_dir }}/scripts/ssm-ssh-proxy.sh {{ aws_instance_id }}" -o ServerAliveInterval=30'
+
+[all:vars]
+ansible_ssh_private_key_file={{ lookup('env', 'AVNI_SSH_KEY') | default('~/.ssh/avni-ssm', true) }}
