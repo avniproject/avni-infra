@@ -14,6 +14,8 @@
 #      hop limit 2 so the feed's container on Docker's bridge network can reach the role's credentials.
 #   4. The instance added to avni_circleci_instance_connect's inline policy avni-deploy-ssm-ssh, so the
 #      CircleCI deploy job can reach it over Session Manager.
+#   5. The instance added to the SSO permission set AvniServersNonProd (aws_staff_ssh.sh), so the
+#      people in ops-servers-nonprod can `ssh avni-data-feed-staging` as on the other staging servers.
 #
 # Run aws_ci_setup.sh first (the ECR repository). Not idempotent: a second run stops at
 # "already exists". Roll back with aws_teardown.sh.
@@ -157,6 +159,11 @@ diff "$work/deploy-before.json" "$work/deploy-after.json" || true
 aws iam put-role-policy --role-name "$DEPLOY_ROLE" --policy-name "$DEPLOY_POLICY" \
   --policy-document "file://$work/deploy-after.json"
 
+# --------------------------------------------------------------------------
+# 5. Let staff with AvniServersNonProd reach it
+# --------------------------------------------------------------------------
+bash "$(dirname "$0")/aws_staff_ssh.sh" add "$INSTANCE_ID"
+
 PRIVATE_IP=$(aws ec2 describe-instances --region "$REGION" --instance-ids "$INSTANCE_ID" \
   --query 'Reservations[0].Instances[0].PrivateIpAddress' --output text)
 
@@ -167,6 +174,6 @@ cat <<DONE
   Profile  : ${NAME}
   SG       : ${SG_ID} (${SG_NAME})
 
-Next: put ${INSTANCE_ID} in configure/inventory/staging (datafeedservers) and in the CircleCI
-STAGING_deploy job of avniproject/avni-data-feed.
+Next: put ${INSTANCE_ID} in configure/inventory/staging (datafeedservers), in configure/laptop/avni.conf
+(avni-data-feed-staging) and in the CircleCI STAGING_deploy job of avniproject/avni-data-feed.
 DONE

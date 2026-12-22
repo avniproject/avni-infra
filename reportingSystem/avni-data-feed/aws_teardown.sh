@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Roll back aws_setup.sh: take the instance out of avni-deploy-ssm-ssh, terminate it, and delete the
+# Roll back aws_setup.sh: take the instance out of avni-deploy-ssm-ssh and AvniServersNonProd, terminate it, and delete the
 # security group staging-data-feed and the role and instance profile avni-data-feed-staging.
 # The ECR repository and CircleCI push role are aws_ci_teardown.sh's.
 #
@@ -46,6 +46,8 @@ if [[ -n "$INSTANCE_IDS" ]]; then
   diff "$work/before.json" "$work/after.json" || true
   aws iam put-role-policy --role-name "$DEPLOY_ROLE" --policy-name "$DEPLOY_POLICY" \
     --policy-document "file://$work/after.json"
+
+  for id in $INSTANCE_IDS; do bash "$(dirname "$0")/aws_staff_ssh.sh" remove "$id"; done
 
   log "Terminating $INSTANCE_IDS..."
   # shellcheck disable=SC2086
