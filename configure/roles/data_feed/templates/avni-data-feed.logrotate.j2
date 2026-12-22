@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+{{ data_feed_log_dir }}/feed.log {
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
