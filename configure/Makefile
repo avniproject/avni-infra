@@ -8,6 +8,11 @@ ifndef app_zip_path
 	$(error app_zip_path is undefined)
 endif
 
+check-image-tag:
+ifndef image_tag
+	$(error image_tag is undefined)
+endif
+
 check-autopilot-zip-path:
 ifndef autopilot_zip_path
 	$(error autopilot_zip_path is undefined)
@@ -267,6 +272,10 @@ metabase-schedule-protection: check-vault-pwd-file
 
 jasper-rwb-staging: check-vault-pwd-file
 	ansible-playbook rwb_jasperserver_servers.yml -i inventory/rwb_staging --vault-password-file ${VAULT_PASSWORD_FILE}
+
+# avniproject/avni-data-feed#7. No vault file: the data-feed host holds no secrets.
+deploy-data-feed-staging: check-image-tag
+	ansible-playbook staging_data_feed_servers.yml -i inventory/staging --extra-vars 'data_feed_image_tag=$(image_tag)'
 
 deploy-etl-staging: check-app-zip-path check-vault-pwd-file
 	APPLICATION_ZIP_PATH=$(app_zip_path) APPLICATION_ZIP_FILE_NAME=etl-1.0.0-SNAPSHOT.jar ansible-playbook deploy_app_to_servers.yml -i inventory/staging  --vault-password-file ${VAULT_PASSWORD_FILE} \

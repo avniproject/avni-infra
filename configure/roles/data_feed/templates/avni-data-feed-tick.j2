@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Runs the data feed once for every organisation in config/{{ data_feed_env }}/ of the deployed image
+# (named in {{ data_feed_config_dir }}/image). cron starts it every 15 minutes; a tick that finds the
+# previous one still running skips.
+set -uo pipefail
+
+exec 9> /run/avni-data-feed.lock
+if ! flock -n 9; then
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) FEED_SKIPPED tick: previous tick still running"
+  exit 0
+fi
+
+# Containers and their /work volumes left by a tick that was killed.
+docker container prune -f --filter label=avni-data-feed > /dev/null
+docker volume prune -f > /dev/null
+
+exec docker run --rm --label avni-data-feed -e AWS_REGION={{ data_feed_region }} -v /work \
+  --entrypoint feed-cron "$(cat {{ data_feed_config_dir }}/image)" --env {{ data_feed_env }}

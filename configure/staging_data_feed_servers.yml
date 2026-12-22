@@ -1,0 +1,26 @@
+---
+# The staging data-feed host (avniproject/avni-data-feed#7). Made by
+# reportingSystem/avni-data-feed/aws_setup.sh; deployed with
+#   make deploy-data-feed-staging image_tag=<commit>
+# staging_vars.yml is left out: its ufw_allowed_ports would open ports this host does not serve,
+# and vars_files override the play's vars. No vault file: the host holds no secrets.
+
+- name: Configure the data-feed host
+  hosts: datafeedservers
+  become: yes
+  become_user: root
+  remote_user: ubuntu
+  vars:
+    application_user: ubuntu
+    perform_aptitude_dist_upgrade: no
+    ufw_allowed_ports:
+      - "22"
+    data_feed_env: staging
+  vars_files:
+    - group_vars/basic_vars.yml
+    - group_vars/basic_docker_vars.yml
+  roles:
+    - base
+    - security
+    - ecr_docker_auth
+    - data_feed

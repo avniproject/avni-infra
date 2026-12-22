@@ -1,0 +1,114 @@
+---
+# The data feed's host: runs avniproject/avni-data-feed's `feed-cron` every 15 minutes from the
+# deployed image. The feed's logins are read by the container from Secrets Manager through the
+# instance role; nothing secret is written on the host.
+
+- name: An image tag is named
+  ansible.builtin.assert:
+    that:
+      - data_feed_image_tag is defined
+      - data_feed_image_tag | string | length > 0
+      - data_feed_image_tag != "latest"
+    fail_msg: "data_feed_image_tag is required (make deploy-data-feed-staging image_tag=<commit>), and may not be latest"
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name: docker.io
+    state: present
+    update_cache: "{{ update_apt_cache | default(true) }}"
+
+- name: Docker is running and starts on boot
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+# Pulled before anything below changes, so a tag that does not exist leaves the host running the previous one.
+- name: Pull the image
+  ansible.builtin.command: docker pull --quiet {{ data_feed_image }}:{{ data_feed_image_tag }}
+  register: data_feed_pull
+  changed_when: false
+
+- name: Configuration directory
+  ansible.builtin.file:
+    path: "{{ data_feed_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Log directory
+  ansible.builtin.file:
+    path: "{{ data_feed_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: The tick script
+  ansible.builtin.template:
+    src: avni-data-feed-tick.j2
+    dest: /usr/local/bin/avni-data-feed-tick
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Name the deployed image
+  ansible.builtin.copy:
+    dest: "{{ data_feed_config_dir }}/image"
+    content: "{{ data_feed_image }}:{{ data_feed_image_tag }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run the tick every 15 minutes
+  ansible.builtin.cron:
+    name: avni-data-feed
+    cron_file: avni-data-feed
+    user: root
+    minute: "*/15"
+    job: "/usr/local/bin/avni-data-feed-tick >> {{ data_feed_log_dir }}/feed.log 2>&1"
+
+- name: Rotate the log daily, keeping 30 days
+  ansible.builtin.template:
+    src: avni-data-feed.logrotate.j2
+    dest: /etc/logrotate.d/avni-data-feed
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Remove older images, keeping the deployed one and the {{ data_feed_images_kept }} before it
+  ansible.builtin.shell: |
+    set -euo pipefail
+    deployed="{{ data_feed_image }}:{{ data_feed_image_tag }}"
+    docker images "{{ data_feed_image }}" --format '{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }}' \
+      | { grep -vxF "$deployed" || true; } | tail -n +{{ data_feed_images_kept + 1 }} \
+      | while read -r old; do docker rmi "$old" > /dev/null && echo "removed $old"; done
+  args:
+    executable: /bin/bash
+  register: data_feed_prune
+  changed_when: data_feed_prune.stdout | length > 0
+
+# The deploy's checks.
+
+- name: Check the deployed image is on the host
+  ansible.builtin.command: docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' {{ data_feed_image }}:{{ data_feed_image_tag }}
+  changed_when: false
+
+- name: Check one tick runs and exits 0
+  ansible.builtin.command: /usr/local/bin/avni-data-feed-tick
+  register: data_feed_tick
+  changed_when: false
+
+- name: Show the tick's output
+  ansible.builtin.debug:
+    var: data_feed_tick.stdout_lines
+
+- name: Check the container reaches the instance role
+  ansible.builtin.command: >-
+    docker run --rm -e AWS_REGION={{ data_feed_region }} --entrypoint python
+    {{ data_feed_image }}:{{ data_feed_image_tag }}
+    -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"
+  register: data_feed_identity
+  changed_when: false
+  failed_when: data_feed_identity.rc != 0 or ('assumed-role/' + data_feed_instance_role + '/') not in data_feed_identity.stdout

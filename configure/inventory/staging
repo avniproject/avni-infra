@@ -22,6 +22,10 @@ minio-staging.avniproject.org ansible_user=ubuntu ansible_port=22
 [metabase_server]
 ssh.reporting-metabase-green.avniproject.org ansible_user=ubuntu ansible_port=22
 
+# avniproject/avni-data-feed#7: made by reportingSystem/avni-data-feed/aws_setup.sh. No DNS name; reached only over Session Manager.
+[datafeedservers]
+staging-data-feed ansible_host=i-01b6b633d30243652 ansible_user=ubuntu ansible_port=22 aws_instance_id=i-01b6b633d30243652
+
 # Hosts reached over AWS Session Manager: no inbound port 22 from the internet.
 # ssm-ssh-proxy.sh opens the session and pushes the SSH key with Instance Connect. Run from configure/ so playbook_dir resolves.
 [ssm_proxied:children]
@@ -30,6 +34,7 @@ avniservers
 aiservers
 snapshotservers
 etlservers
+datafeedservers
 
 [ssm_proxied:vars]
 ansible_ssh_common_args='-o ProxyCommand="{{ playbook_dir }}/scripts/ssm-ssh-proxy.sh {{ aws_instance_id }}" -o ServerAliveInterval=30'

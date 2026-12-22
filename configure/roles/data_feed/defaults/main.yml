@@ -1,0 +1,12 @@
+---
+# data_feed_image_tag has no default: every deploy names the image it puts on the host
+# (make deploy-data-feed-staging image_tag=<commit>). A missing tag stops the play.
+data_feed_env: staging
+data_feed_image: "{{ ecr_registry }}/avniproject/avni-data-feed"
+data_feed_region: ap-south-1
+# Images of earlier deploys kept on the host besides the deployed one, for a quick roll back.
+data_feed_images_kept: 2
+data_feed_log_dir: /var/log/avni-data-feed
+data_feed_config_dir: /etc/avni-data-feed
+# The role the container must find itself running as (checked at the end of each deploy).
+data_feed_instance_role: "avni-data-feed-{{ data_feed_env }}"
