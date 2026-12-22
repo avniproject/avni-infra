@@ -33,6 +33,13 @@ done
 add_block "profile avni-rwb" "role_arn = arn:aws:iam::730335671779:role/allow-sts-assume-role-samanvay-aws
 source_profile = avni-admin
 region = ap-south-1"
+# Server access in RWB mirrors Avni's: the nonprod server tile reaches RWB staging, the prod tile RWB prod.
+add_block "profile avni-rwb-staging" "role_arn = arn:aws:iam::730335671779:role/rwb-servers-nonprod
+source_profile = avni-nonprod
+region = ap-south-1"
+add_block "profile avni-rwb-prod" "role_arn = arn:aws:iam::730335671779:role/rwb-servers-prod
+source_profile = avni-prod
+region = ap-south-1"
 
 # 2. A laptop key used only for this. It is pushed to a server for 60 seconds on each connection; nothing is stored there.
 [ -f "$HOME/.ssh/avni-ssm" ] || { [ -n "$CHECK" ] && say "would create ~/.ssh/avni-ssm" || { mkdir -p "$HOME/.ssh"; ssh-keygen -q -t ed25519 -N '' -C "avni-ssm $(whoami)" -f "$HOME/.ssh/avni-ssm"; say "created ~/.ssh/avni-ssm"; }; }

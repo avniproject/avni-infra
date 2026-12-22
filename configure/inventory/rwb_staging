@@ -8,7 +8,7 @@ etl-staging.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance
 jasper.rwb.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-074eac2e08fe73cc0
 
 # Hosts reached over AWS Session Manager in RWB's account (730335671779), as in inventory/prod.
-# Laptops use the avni-rwb profile from configure/laptop/install.sh, or AVNI_AWS_PROFILE if set.
+# Laptops use the avni-rwb-staging profile from configure/laptop/install.sh, or AVNI_AWS_PROFILE if set.
 # CircleCI names no profile and uses the role its job has already assumed.
 [ssm_proxied:children]
 avniservers
@@ -16,7 +16,7 @@ etlservers
 jasperservers
 
 [ssm_proxied:vars]
-rwb_aws_profile={{ lookup('env', 'AVNI_AWS_PROFILE') | default('' if lookup('env', 'CIRCLECI') == 'true' else 'avni-rwb', true) }}
+rwb_aws_profile={{ lookup('env', 'AVNI_AWS_PROFILE') | default('' if lookup('env', 'CIRCLECI') == 'true' else 'avni-rwb-staging', true) }}
 ansible_ssh_common_args='-o ProxyCommand="env AVNI_AWS_PROFILE={{ rwb_aws_profile }} {{ playbook_dir }}/scripts/ssm-ssh-proxy.sh {{ aws_instance_id }}" -o ServerAliveInterval=30'
 
 [all:vars]
