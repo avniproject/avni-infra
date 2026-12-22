@@ -19,6 +19,8 @@ The host holds no secrets. The feed's logins are in Secrets Manager under `avni-
 
 The staging VPC has no NAT gateway, so the instance has a public address to reach ECR, Secrets Manager and Session Manager. Nothing is let in: it is reached only over Session Manager. `staging-db` (10.20.1.56) already lets in all of `10.20.0.0/16`.
 
+The feed writes to Tanuh staging's dashboard database through a resource endpoint in the staging VPC that lets in this host only: [tanuh-link.md](tanuh-link.md#the-staging-data-feed-endpoint).
+
 ## Deploying
 
 CircleCI's `build_image` job in avni-data-feed pushes `avniproject/avni-data-feed:<first 7 characters of the commit>` on every push to `main`; `STAGING_deploy`, after approval, runs the make target below with that tag. By hand, from `configure/`:
