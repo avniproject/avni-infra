@@ -97,3 +97,6 @@ avni_copilot_token: "dummy"
 avni_copilot_enabled: "false"
 avni_base_url: "https://staging.avniproject.org"
 avni_show_templates: "false"
+
+# Settings files readable only by their app's group (RWB hardening, 22 Dec 2026).
+private_app_conf: true

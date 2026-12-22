@@ -5,8 +5,9 @@
     src: appserver.conf.j2
     dest: "{{application_conf_file}}"
     owner: root
-    group: root
-    mode: '644'
+    # private_app_conf: only the app's own group may read its settings (database passwords). Off by default.
+    group: "{{ application_group if private_app_conf | default(false) else 'root' }}"
+    mode: "{{ '0640' if private_app_conf | default(false) else '0644' }}"
 
 - name: Set up start script for application
   template:
