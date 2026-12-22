@@ -9,7 +9,7 @@ Tanuh's side is in code: [`tanuh-samanvay-infra/docs/avni-link.md`](https://gith
 For each Tanuh database, in the one Avni VPC that needs it:
 
 - a **resource endpoint**, which makes the database's own RDS hostname resolve, inside that VPC, to private addresses in the VPC's subnets;
-- a **security group** on the endpoint that lets in that environment's ETL host on the database's port, and nothing else.
+- a **security group** on the endpoint that lets in the one host that uses it, on the database's port, and nothing else.
 
 Connections can only start from Avni's side. Tanuh cannot reach this account through the link.
 
@@ -17,7 +17,9 @@ Connections can only start from Avni's side. Tanuh cannot reach this account thr
 
 Inside the prod VPC, only the logins keep Tanuh's staging and prod data apart: the feed for each organisation is given the logins of the one Tanuh database its data goes to.
 
-**These are changes to Avni's prod VPC**, and step 7 may change the prod ETL host's security group. Make them as you would any other prod change.
+**One exception, in the staging VPC.** [avni-data-feed](https://github.com/avniproject/avni-data-feed) is tried out on Avni's staging before prod (avniproject/avni-data-feed#7): its staging host (`staging data-feed`, [data-feed-host.md](data-feed-host.md)) copies Avni staging's test organisation `tanuh_uat1` into Tanuh staging's dashboard database, in the dataset `tanuh_uat1` of tenant `tanuh_uat`. For that, Tanuh staging's `samvit-dashboard-staging` also has an endpoint in Avni's staging VPC, whose security group lets in that host only. Tanuh prod's databases never get one there. Making it is [The staging data-feed endpoint](#the-staging-data-feed-endpoint).
+
+**These are changes to Avni's prod VPC**, and step 7 may change the prod ETL host's security group. Make them as you would any other prod change. The staging exception changes only the staging VPC.
 
 ## Adding an endpoint
 
@@ -109,9 +111,62 @@ NAME=tanuh-link-staging-samvit-dashboard   # tanuh-link-<Tanuh env>-<database na
      --ip-permissions "IpProtocol=tcp,FromPort=$PORT,ToPort=$PORT,UserIdGroupPairs=[{GroupId=$SG}]"
    ```
 
-8. **Run the checks** in Tanuh's doc, [Checking it](https://github.com/TANUH-AI/tanuh-samanvay-infra/blob/main/docs/avni-link.md#checking-it), on the ETL host, including the one from a VPC without the endpoint (`staging integration`, in the staging VPC). The hosts run the SSM agent, so `aws ssm send-command --document-name AWS-RunShellScript` runs them without a login.
+8. **Run the checks** in Tanuh's doc, [Checking it](https://github.com/TANUH-AI/tanuh-samanvay-infra/blob/main/docs/avni-link.md#checking-it), on the ETL host, including the one from a host the endpoint does not let in (`staging integration`, in the staging VPC: since the staging data-feed endpoint, the hostname resolves there to that endpoint, whose security group turns `staging integration` away, so the check still gives `closed`). The hosts run the SSM agent, so `aws ssm send-command --document-name AWS-RunShellScript` runs them without a login.
 
 9. **Record what you made** in the table below, in a pull request on this repository.
+
+## The staging data-feed endpoint
+
+The steps above, with these values. The share is already accepted (step 1), and the resource configuration is the one the prod endpoint uses.
+
+```bash
+export AWS_PROFILE=avni-admin
+CONFIG=arn:aws:vpc-lattice:ap-south-1:234432913930:resourceconfiguration/rcfg-05c31aaa685f1e71b
+HOST=samvit-dashboard-staging.c9mw62k2ap6f.ap-south-1.rds.amazonaws.com
+PORT=5432
+NAME=tanuh-link-staging-samvit-dashboard-avni-staging   # tanuh-link-<Tanuh env>-<database name>-avni-staging
+VPC=vpc-04cd7e2031b435de1                                # staging
+SUBNET_A=subnet-030db665bbbc1d12a                        # staging Subnet A, aps1-az1
+SUBNET_B=subnet-052760da3eb9af333                        # staging Subnet B, aps1-az3
+FEED_SG=sg-021a60b094b16887b                             # staging-data-feed, on the data-feed host only
+```
+
+The subnets are in the same zones as the prod endpoint's, so they match the gateway's `availability_zone_ids`. Both of the VPC's DNS attributes are `true`, and it has no private hosted zone of its own (`aws route53 list-hosted-zones-by-vpc --vpc-id $VPC --vpc-region ap-south-1` lists none), so nothing else answers for the hostname.
+
+1. **The endpoint's security group**, letting in the data-feed host by its own group. `staging-data-feed` is on that host and nothing else, so the rule names the group, and it holds if the host is replaced.
+
+   ```bash
+   SG=$(aws ec2 create-security-group --vpc-id $VPC --group-name $NAME \
+     --description "The link to Tanuh: in from the staging data-feed host only. avni-infra docs/tanuh-link.md" \
+     --query GroupId --output text)
+   aws ec2 authorize-security-group-ingress --group-id $SG \
+     --ip-permissions "IpProtocol=tcp,FromPort=$PORT,ToPort=$PORT,UserIdGroupPairs=[{GroupId=$FEED_SG,Description=staging data-feed}]"
+   aws ec2 revoke-security-group-egress --group-id $SG \
+     --ip-permissions 'IpProtocol=-1,IpRanges=[{CidrIp=0.0.0.0/0}]'
+   ```
+
+2. **The endpoint**, as step 6. Its private DNS makes the Tanuh database's hostname resolve, in the staging VPC only, to the endpoint's addresses in the two subnets: AWS makes a private hosted zone for the hostname and attaches it to the VPC, as it did for the prod endpoint. There is no DNS record to add by hand.
+
+   ```bash
+   aws ec2 create-vpc-endpoint --vpc-endpoint-type Resource --vpc-id $VPC \
+     --subnet-ids $SUBNET_A $SUBNET_B --security-group-ids $SG \
+     --resource-configuration-arn $CONFIG --private-dns-enabled \
+     --tag-specifications "ResourceType=vpc-endpoint,Tags=[{Key=Name,Value=$NAME},{Key=ManagedBy,Value=hand: avni-infra docs/tanuh-link.md}]"
+   aws ec2 describe-vpc-endpoints --filters Name=tag:Name,Values=$NAME --query 'VpcEndpoints[0].State'   # until Available
+   aws route53 list-hosted-zones-by-vpc --vpc-id $VPC --vpc-region ap-south-1 --query 'HostedZoneSummaries[].Name'   # the hostname
+   ```
+
+3. **The data-feed host needs no change.** `staging-data-feed` already lets the host out on 5432 to `10.20.0.0/16`, which holds the endpoint's addresses.
+
+4. **Check it** on the data-feed host (`ssh avni-data-feed-staging`, or `aws ssm send-command` to `i-01b6b633d30243652`), with Tanuh's [Checking it](https://github.com/TANUH-AI/tanuh-samanvay-infra/blob/main/docs/avni-link.md#checking-it) and `<hostname>` as `$HOST`:
+
+   - `getent hosts $HOST` gives addresses in `10.20.1.0/24` and `10.20.2.0/24`;
+   - the `openssl s_client` check gives `Verify return code: 0 (ok)`, and the `psql` checks give the expected refusals (the host has no `psql`: run them in a `postgres:16` container, `docker run --rm --network host postgres:16 psql …`);
+   - from `staging integration`, in the same VPC, the `/dev/tcp` check gives `closed`: the endpoint's group lets in the data-feed host only.
+
+5. **Record it** in the table below.
+
+About USD 15 a month more, on Avni's bill. To take it away, as below; the data-feed host's group needs no change.
 
 ## Taking one away
 
@@ -126,3 +181,4 @@ Avni's admins (`AvniOpsAdmin`), by hand, following these steps. Tanuh's admins c
 | Avni VPC | Tanuh database | Endpoint | Security group | Subnets | Made by, on |
 |---|---|---|---|---|---|
 | prod (`vpc-2300a74b`) | `samvit-dashboard-staging` in `tanuh-staging` | `vpce-0d6d651d5912f130c` | `sg-02ea3751acc4cc38b`, in from `prod integration` (10.100.1.136) | `subnet-7d822f15` (aps1-az1), `subnet-9e3f23d3` (aps1-az3) | Joy, 21 Dec 2026 |
+| staging (`vpc-04cd7e2031b435de1`) | `samvit-dashboard-staging` in `tanuh-staging` | not yet made | in from `staging-data-feed` (`sg-021a60b094b16887b`) | `subnet-030db665bbbc1d12a` (aps1-az1), `subnet-052760da3eb9af333` (aps1-az3) | |
