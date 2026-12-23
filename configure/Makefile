@@ -677,6 +677,25 @@ vapt-hosts: check-vapt-creds
 vapt-ping: check-vapt-creds
 	@$(VAPT_ANSIBLE_ENV) ansible -i $(VAPT_INV) all -m ping
 
+## Pause and resume between test windows: the three hosts and the database, nothing destroyed.
+## Credentials already in the environment are used; otherwise the profile below, which anyone
+## else overrides with their own: make vapt-start VAPT_PROFILE=<their profile>.
+## A database left stopped is restarted by AWS after seven days and stopped again automatically
+## (enable_db_autostop in envs/vapt). vapt-start waits until the database accepts connections;
+## the load-test warm-up does not apply here and is skipped.
+VAPT_PROFILE     ?= avni-load-test-sso
+VAPT_ENV_CTL      = AVNI_AWS_PROFILE=$(VAPT_PROFILE) AVNI_ENVIRONMENT=vapt AVNI_DB_INSTANCE=avni-vapt \
+                    AVNI_WARMUP=no bash ../provision/scripts/env-teardown.sh
+
+vapt-start:
+	@$(VAPT_ENV_CTL) start
+
+vapt-stop:
+	@$(VAPT_ENV_CTL) stop
+
+vapt-status:
+	@$(VAPT_ENV_CTL) status
+
 ## Copy production's builds from CircleCI into the environment's bucket. Once.
 vapt-publish: check-vapt-creds
 	@mkdir -p $(VAPT_WORK)

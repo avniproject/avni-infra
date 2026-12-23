@@ -246,6 +246,7 @@ usage: $(basename "$0") {status|stop|start|start-apps|stop-apps|stop-idle|destro
   release     clear the hold
 
   Environment: AVNI_AWS_PROFILE AVNI_AWS_REGION AVNI_ENVIRONMENT AVNI_DB_INSTANCE
+               AVNI_START_APPS=no  AVNI_WARMUP=no
 USAGE
   exit 2
 }
@@ -269,6 +270,10 @@ RDS_AVAILABLE_SECONDS="${AVNI_RDS_AVAILABLE_SECONDS:-900}"
 # For a dataset reload, which runs its psql sessions on the injector: the app
 # copies would only idle through it. `start-apps` brings them up afterwards.
 START_APPS="${AVNI_START_APPS:-yes}"
+# **AVNI_WARMUP=no skips env-warmup.sh after `start`.** The warm-up drives the
+# load-test injector against loadtest.avniproject.org; another environment
+# (vapt) has neither, and would only see it fail.
+WARMUP="${AVNI_WARMUP:-yes}"
 APP_PING_SECONDS="${AVNI_APP_PING_SECONDS:-600}"
 DB_ACCEPT_SECONDS="${AVNI_DB_ACCEPT_SECONDS:-600}"
 
@@ -413,7 +418,15 @@ case "$CMD" in
               --query 'DBInstances[0].DBInstanceStatus' --output text 2>/dev/null)" = "stopped" ]; then
       echo
       echo "RDS is STOPPED. AWS restarts a stopped instance after 7 days, billing as running."
-      echo "For a gap longer than that: db-baseline.sh capture, then '$(basename "$0") destroy'."
+      # The rule db-autostop.tf creates (enable_db_autostop) answers that restart.
+      if [ "$(aws_ events describe-rule --name "avni-${ENVIRONMENT}-db-autostop" \
+                --query State --output text 2>/dev/null)" = "ENABLED" ]; then
+        echo "Auto-stop is on (avni-${ENVIRONMENT}-db-autostop): that restart is stopped again."
+      elif [ "$ENVIRONMENT" = "loadtest" ]; then
+        echo "For a gap longer than that: db-baseline.sh capture, then '$(basename "$0") destroy'."
+      else
+        echo "No auto-stop for $ENVIRONMENT: start or stop it again within the week."
+      fi
     fi
     ;;
 
@@ -486,6 +499,8 @@ case "$CMD" in
       echo
       echo "App hosts left stopped (AVNI_START_APPS=no): no warm-up. Bring them up"
       echo "with '$(basename "$0") start-apps' and warm up before measuring."
+    elif [ "$WARMUP" = "no" ]; then
+      [ "$DB_RC" -eq 0 ] && echo "Database accepting connections; warm-up skipped (AVNI_WARMUP=no)."
     elif [ "$RDS_RC" -eq 0 ] && [ "$EC2_RC" -eq 0 ] && [ "$DB_RC" -eq 0 ]; then
       echo
       "$(dirname "${BASH_SOURCE[0]}")/env-warmup.sh" || true
