@@ -84,8 +84,9 @@ module "avni_env" {
   # allow this account to pull (a change in the production account).
   ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]
 
-  # It is in use for its whole life, so AWS's seven-day restart never arises.
-  enable_db_autostop = false
+  # Paused between test windows (stopped 17 Dec 2026), so AWS's seven-day restart can arise. Stop it
+  # again automatically (db-autostop.tf); a deliberate start is not affected.
+  enable_db_autostop = true
 
   monthly_budget_usd = 400
 }
