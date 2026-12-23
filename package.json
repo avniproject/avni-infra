@@ -13,6 +13,6 @@
   },
   "type": "module",
   "devDependencies": {
-    "amazon-cognito-identity-js": "1.28.0"
+    "amazon-cognito-identity-js": "10.1.0"
   }
 }
