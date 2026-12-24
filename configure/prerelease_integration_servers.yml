@@ -9,6 +9,8 @@
     update_apt_cache: yes
     # The integration admin app answers only from the server; admins use a Session Manager tunnel to 6013.
     int_admin_public: false
+    # Media viewer downloads are paused until release 18.5 is live on this environment; remove this line then.
+    media_downloads_enabled: false
   vars_files:
     - group_vars/basic_vars.yml
     - group_vars/prerelease_vars.yml
