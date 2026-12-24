@@ -7,6 +7,8 @@
   remote_user: "{{ etl_appserver_user }}"
   vars:
     update_apt_cache: yes
+    # Only the load balancer reaches this server: self-signed certificate, no Let's Encrypt.
+    behind_load_balancer: true
     # The integration admin app answers only from the server; admins use a Session Manager tunnel to 6013.
     int_admin_public: false
     # Media viewer downloads are paused until release 18.5 is live on this environment; remove this line then.

@@ -3,6 +3,13 @@ server_tokens off;
 server {
     server_name              {{public_url}}
     client_max_body_size     10M;
+{% if behind_load_balancer | default(false) %}
+
+    listen 443 ssl;
+    ssl_certificate          /etc/ssl/avni/lb-only.crt;
+    ssl_certificate_key      /etc/ssl/avni/lb-only.key;
+    ssl_protocols            TLSv1.2 TLSv1.3;
+{% endif %}
 
     location ~* (php|cgi-bin|.cgi) {
         return 444;

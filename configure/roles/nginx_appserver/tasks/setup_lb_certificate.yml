@@ -1,0 +1,25 @@
+---
+
+# Port 80 is closed on servers behind a load balancer, so Let's Encrypt cannot renew here. The load balancer holds
+# the certificate that people see and does not check this one, which only encrypts its connection to the server.
+- name: Create the certificate folder
+  file: path=/etc/ssl/avni state=directory owner=root group=root mode=0700
+
+- name: Create a ten-year self-signed certificate
+  command: >
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN={{ public_url }}"
+    -keyout /etc/ssl/avni/lb-only.key -out /etc/ssl/avni/lb-only.crt
+  args:
+    creates: /etc/ssl/avni/lb-only.crt
+
+- name: Restrict the key to root
+  file: path=/etc/ssl/avni/lb-only.key owner=root group=root mode=0600
+
+- name: Look for certbot
+  stat: path=/snap/bin/certbot
+  register: certbot_binary
+
+- name: Stop certbot renewals, which can no longer succeed
+  command: snap stop --disable certbot.renew
+  when: certbot_binary.stat.exists
+  changed_when: false

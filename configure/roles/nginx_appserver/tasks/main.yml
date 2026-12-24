@@ -1,5 +1,8 @@
 ---
 
 - include_tasks: setup_firewall_rules.yml
+- include_tasks: setup_lb_certificate.yml
+  when: behind_load_balancer | default(false)
 - include_tasks: setup_nginx.yml
 - include_tasks: setup_certificates.yml
+  when: not (behind_load_balancer | default(false))
