@@ -1,0 +1,10 @@
+---
+
+- name: Configure nginx on the production Superset server
+  hosts: superset_server
+  become: yes
+  become_user: root
+  vars:
+    superset_host: reporting-superset.avniproject.org
+  roles:
+    - superset_nginx

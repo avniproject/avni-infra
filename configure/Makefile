@@ -206,6 +206,10 @@ metabase-staging: check-vault-pwd-file
 metabase-prod: check-vault-pwd-file
 	ansible-playbook prod_metabase_servers.yml -i inventory/prod --vault-password-file ${VAULT_PASSWORD_FILE}
 
+# The certificate and visitor address settings in nginx on the production Superset server. No secrets needed.
+superset-nginx-prod:
+	ansible-playbook prod_superset_servers.yml -i inventory/prod $(EXTRA_ARGS)
+
 # Tanuh-branded Superset deployment (second reporting container on the same
 # Tanuh EC2 as Metabase, port 8088). Image tag is consumed from the external
 # build repo and pinned in group_vars/tanuh_superset_docker_vars.yml.

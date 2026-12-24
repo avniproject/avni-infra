@@ -1,0 +1,27 @@
+---
+
+# nginx in front of the production Superset, which only the reporting load balancer reaches. This covers the
+# certificate and the visitor address; the rest of the nginx site was set up by hand on the server.
+- include_role:
+    name: nginx_appserver
+    tasks_from: setup_lb_certificate
+  vars:
+    public_url: "{{ superset_host }}"
+
+- name: Use the load balancer certificate
+  replace:
+    path: /etc/nginx/sites-available/default
+    regexp: '^(\s*{{ item.setting }}) .*$'
+    replace: '\1 {{ item.file }};'
+  loop:
+    - { setting: ssl_certificate, file: /etc/ssl/avni/lb-only.crt }
+    - { setting: ssl_certificate_key, file: /etc/ssl/avni/lb-only.key }
+  notify: reload nginx
+
+- name: Pass the visitor address on to Superset and the logs
+  copy: src=lb-real-ip.conf dest=/etc/nginx/conf.d/lb-real-ip.conf owner=root group=root mode=0644
+  notify: reload nginx
+
+- name: Check the nginx settings
+  command: nginx -t
+  changed_when: false

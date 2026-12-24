@@ -13,6 +13,9 @@ int-prod.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0
 [metabase_server]
 ssh.reporting-metabase.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0ee282a4df997c65d
 
+[superset_server]
+reporting-superset.avniproject.org ansible_user=ubuntu ansible_port=22 aws_instance_id=i-0a673a41eb78607ad
+
 # Tanuh stack — distinct host group; do NOT merge into [metabase_server].
 # Driven by configure/prod_tanuh_metabase_servers.yml and `make tanuh-metabase-prod`.
 [tanuh_metabase_server]
@@ -36,6 +39,7 @@ avniservers
 aiservers
 etlservers
 metabase_server
+superset_server
 tanuh_metabase_server
 launchpad_forms_server
 
