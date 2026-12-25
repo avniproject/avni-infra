@@ -95,6 +95,12 @@ module "avni_env" {
   # well inside its 50 a day. SES (domain verified in this account) is there if that changes.
   enable_cognito              = true
   cognito_explicit_auth_flows = ["ALLOW_CUSTOM_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
+  # As the templates registered on DLT (Vilpower) under the brand name TANUH SAMVIT: the text
+  # must match them exactly, trailing space included. Registered as
+  #   Your TANUH SAMVIT username is {#alp#} and temporary password is {#alp#}. 
+  #   Your TANUH SAMVIT verification code is {#num#}. 
+  cognito_invite_sms       = "Your TANUH SAMVIT username is {username} and temporary password is {####}. "
+  cognito_verification_sms = "Your TANUH SAMVIT verification code is {####}. "
 
   # In use all the time; AWS's seven-day restart of a stopped database never arises.
   enable_db_autostop = false

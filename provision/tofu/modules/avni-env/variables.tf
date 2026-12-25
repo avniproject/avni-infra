@@ -666,3 +666,29 @@ variable "media_noncurrent_days" {
   type        = number
   default     = 90
 }
+
+# SMS text must match the environment's DLT-registered templates word for word (India: TRAI's
+# rules require the brand name in the fixed text). Cognito fills {username} and {####}; in the DLT
+# template each is a typed variable. On Vilpower: {username} is {#alp#}; {####} is {#num#} in the
+# verification SMS (a numeric code) but {#alp#} in the invitation, where it is avni-server's
+# temporary password -- the username's first four characters and the phone's last four digits
+# (IdpServiceImpl.getDefaultPassword).
+variable "cognito_invite_sms" {
+  description = "SMS a new user receives with their username and temporary password."
+  type        = string
+  default     = "Your Avni username is {username} and temporary password is {####}. "
+  validation {
+    condition     = strcontains(var.cognito_invite_sms, "{username}") && strcontains(var.cognito_invite_sms, "{####}")
+    error_message = "The invitation SMS must contain {username} and {####}."
+  }
+}
+
+variable "cognito_verification_sms" {
+  description = "SMS with a verification code."
+  type        = string
+  default     = "Your Avni verification code is {####}. "
+  validation {
+    condition     = strcontains(var.cognito_verification_sms, "{####}")
+    error_message = "The verification SMS must contain {####}."
+  }
+}

@@ -43,7 +43,7 @@ resource "aws_cognito_user_pool" "this" {
     invite_message_template {
       email_subject = "Your temporary Avni password"
       email_message = "Your Avni username is {username} and temporary password is {####}. "
-      sms_message   = "Your Avni username is {username} and temporary password is {####}. "
+      sms_message   = var.cognito_invite_sms
     }
   }
 
@@ -60,7 +60,7 @@ resource "aws_cognito_user_pool" "this" {
     default_email_option = "CONFIRM_WITH_CODE"
     email_subject        = "Your verification code"
     email_message        = "Your verification code is {####}. "
-    sms_message          = "Your Avni verification code is {####}. "
+    sms_message          = var.cognito_verification_sms
   }
 
   auto_verified_attributes = ["phone_number"]
