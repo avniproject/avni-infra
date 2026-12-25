@@ -23,7 +23,8 @@ set -euo pipefail
 
 PROFILE="${AVNI_AWS_PROFILE:-avni-load-test}"
 ZONE="${AVNI_ZONE_NAME:-loadtest.avniproject.org}"
-EXPECT_ACCOUNT=936573213727
+# The account the zone belongs in. Defaults to load-test; set it for another environment's account.
+EXPECT_ACCOUNT="${AVNI_EXPECT_ACCOUNT:-936573213727}"
 PROD_ACCOUNT=118388513628
 
 if [ -n "${AWS_ACCESS_KEY_ID:-}" ]; then
@@ -36,10 +37,10 @@ ACCOUNT=$(aws_ sts get-caller-identity --query Account --output text)
 echo "account: $ACCOUNT"
 if [ "$ACCOUNT" = "$PROD_ACCOUNT" ]; then
   echo "REFUSING: this resolves to PRODUCTION ($PROD_ACCOUNT)." >&2
-  echo "The zone belongs in the load-test account; the DELEGATION goes in production." >&2
+  echo "The zone belongs in the environment's own account; the DELEGATION goes in production." >&2
   exit 1
 fi
-[ "$ACCOUNT" = "$EXPECT_ACCOUNT" ] || { echo "REFUSING: not the load-test account." >&2; exit 1; }
+[ "$ACCOUNT" = "$EXPECT_ACCOUNT" ] || { echo "REFUSING: account $ACCOUNT is not the expected account $EXPECT_ACCOUNT (AVNI_EXPECT_ACCOUNT)." >&2; exit 1; }
 
 # Idempotent. A second zone with the same name is legal in Route53 and would be
 # a disaster -- two zones, two sets of name servers, one delegation, and
@@ -62,8 +63,8 @@ if [ -n "$ID" ] && [ "$ID" != "None" ]; then
 else
   echo "creating public zone $ZONE"
   ID=$(aws_ route53 create-hosted-zone --name "$ZONE" \
-        --caller-reference "avni-loadtest-$(date -u +%s)" \
-        --hosted-zone-config "Comment=Public zone for avni-loadtest; outlives the environment,PrivateZone=false" \
+        --caller-reference "avni-${ZONE%%.*}-$(date -u +%s)" \
+        --hosted-zone-config "Comment=Public zone for ${ZONE}; outlives the environment,PrivateZone=false" \
         --query 'HostedZone.Id' --output text)
   echo "created: $ID"
 fi

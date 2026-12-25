@@ -26,7 +26,8 @@ set -euo pipefail
 PROFILE="${AVNI_AWS_PROFILE:-avni-load-test}"
 REGION="${AVNI_AWS_REGION:-ap-south-1}"
 ENVIRONMENT="${AVNI_ENVIRONMENT:-loadtest}"
-EXPECT_ACCOUNT=936573213727
+# The account the bucket belongs in. Defaults to load-test; set it for another environment's account.
+EXPECT_ACCOUNT="${AVNI_EXPECT_ACCOUNT:-936573213727}"
 PROD_ACCOUNT=118388513628
 
 if [ -n "${AWS_ACCESS_KEY_ID:-}" ]; then
@@ -37,7 +38,7 @@ fi
 
 ACCOUNT=$(aws_ sts get-caller-identity --query Account --output text)
 [ "$ACCOUNT" != "$PROD_ACCOUNT" ] || { echo "REFUSING: this is PRODUCTION." >&2; exit 1; }
-[ "$ACCOUNT" = "$EXPECT_ACCOUNT" ] || { echo "REFUSING: account $ACCOUNT is not the load-test account." >&2; exit 1; }
+[ "$ACCOUNT" = "$EXPECT_ACCOUNT" ] || { echo "REFUSING: account $ACCOUNT is not the expected account $EXPECT_ACCOUNT (AVNI_EXPECT_ACCOUNT)." >&2; exit 1; }
 
 BUCKET="avni-${ENVIRONMENT}-${ACCOUNT}"
 echo "account: $ACCOUNT"
