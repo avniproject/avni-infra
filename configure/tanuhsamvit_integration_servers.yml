@@ -1,0 +1,81 @@
+---
+# avni-integration-service and its admin app on tanuhsamvit's integration host, as production
+# (prod_integration_servers.yml) less Let's Encrypt.
+#   make tanuhsamvit-configure-integration
+#
+# Production's nginx roles (nginx, certbot, nginx_appserver) are left out: certbot would ask
+# Let's Encrypt for a certificate the load balancer already holds, and nginx_appserver carries
+# production's /etl and /media-viewer locations, which belong to other hosts here. nginx is set
+# up below instead, on the port the load balancer forwards to (module integration_port, 80).
+#
+# The admin app answers only from the host itself, as production's int_admin_public: false. An
+# admin reaches it with an SSH tunnel to port 6013 (docs/tanuhsamvit.md). The load balancer
+# checks /lb-health, which nginx answers itself (module integration_health_path).
+- name: Configure integration servers (tanuhsamvit)
+  hosts: integrationservers
+  become: yes
+  become_user: root
+  remote_user: "{{ int_appserver_user }}"
+  vars:
+    update_apt_cache: yes
+    # 22 through the Instance Connect Endpoint, 80 from the load balancer.
+    ufw_allowed_ports: ["22", "80"]
+  vars_files:
+    - group_vars/basic_vars.yml
+    - group_vars/tanuhsamvit_vars.yml
+  roles:
+    - base
+    - security
+    - jdk
+    - int_web
+    - int_appserver
+  post_tasks:
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: present
+
+    - name: Disable nginx default site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    - name: Integration proxy
+      copy:
+        dest: /etc/nginx/sites-enabled/avni-integration.conf
+        mode: "0644"
+        content: |
+          server_tokens off;
+          server {
+              listen 80 default_server;
+              server_name {{ int_appserver_app_url }};
+              client_max_body_size 10M;
+              location ~* (php|cgi-bin|.cgi) {
+                  return 444;
+              }
+              location = /lb-health {
+                  access_log off;
+                  default_type text/plain;
+                  return 200 "ok\n";
+              }
+              location / {
+                  allow 127.0.0.1;
+                  deny  all;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header Host $http_host;
+                  proxy_redirect off;
+                  proxy_pass http://localhost:{{ int_appserver_port }};
+              }
+          }
+      register: int_nginx_conf
+
+    - name: Check the nginx configuration
+      command: nginx -t
+      changed_when: false
+
+    - name: Reload nginx
+      service:
+        name: nginx
+        state: reloaded
+        enabled: yes
+      when: int_nginx_conf.changed

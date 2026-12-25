@@ -1,0 +1,24 @@
+---
+# The reporting host: Tanuh's Superset only, as production's prod_tanuh_superset_servers.yml,
+# at https://superset.tanuhsamvit.avniproject.org.
+#   make tanuhsamvit-configure-reporting
+- name: Tanuh Superset (tanuhsamvit)
+  hosts: reporting
+  become: yes
+  become_user: root
+  tags: [tanuh_superset]
+  vars_files:
+    - group_vars/basic_docker_vars.yml
+    - group_vars/tanuh_superset_docker_vars.yml
+    - group_vars/tanuhsamvit_vars.yml
+  vars:
+    update_apt_cache: yes
+    # 22 through the Instance Connect Endpoint, 8088 from the load balancer.
+    ufw_allowed_ports: ["22", "8088"]
+  roles:
+    - base
+    - security
+    # Pulls from production's registry: the instance role may pull avniproject/tanuh-superset,
+    # and the repository's own policy must admit this account (docs/tanuhsamvit.md).
+    - ecr_docker_auth
+    - tanuh_superset

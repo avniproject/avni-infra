@@ -1,0 +1,22 @@
+---
+# The rules server on tanuhsamvit's app host, beside avni-server, as production
+# (prod_rules_server.yml).
+#   make tanuhsamvit-configure-rules
+#
+# A playbook of its own, not a play in tanuhsamvit_avni_servers.yml: that run passes
+# application_user=avni-server-user as an extra-var, which would outrank the rules_server role's
+# own application_user (rules-server-user).
+- name: Configure rules server (tanuhsamvit)
+  hosts: avniservers
+  become: yes
+  become_user: root
+  tags:
+    - rules-server
+  vars:
+    update_apt_cache: yes
+  vars_files:
+    - group_vars/basic_vars.yml
+    - group_vars/tanuhsamvit_vars.yml
+  roles:
+    - base
+    - rules_server

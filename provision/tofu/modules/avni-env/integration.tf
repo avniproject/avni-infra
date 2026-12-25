@@ -53,7 +53,7 @@ resource "aws_lb_target_group" "integration" {
   vpc_id   = aws_vpc.this.id
 
   health_check {
-    path                = "/"
+    path                = var.integration_health_path
     protocol            = "HTTP"
     interval            = 30
     timeout             = 5

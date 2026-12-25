@@ -625,6 +625,12 @@ variable "integration_port" {
   default     = 80
 }
 
+variable "integration_health_path" {
+  description = "Path the load balancer checks on the integration host. Where nginx keeps the admin app private, point this at a path nginx answers itself."
+  type        = string
+  default     = "/"
+}
+
 variable "db_deletion_protection" {
   description = "RDS deletion protection. Off by default, for the disposable environments; turn it on for any environment that holds real data. A destroy then fails until it is turned off again."
   type        = bool

@@ -28,3 +28,6 @@ prod-user-pool.json
 /configure/dummy.yml
 /reportingSystem/superset/superset.env
 /local/keycloak/On-premise-realm.json
+
+# Local build pins for tanuhsamvit (configure/Makefile, tanuhsamvit section).
+configure/tanuhsamvit.mk

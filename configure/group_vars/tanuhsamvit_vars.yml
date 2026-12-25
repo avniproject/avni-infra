@@ -1,0 +1,195 @@
+---
+# tanuhsamvit: Tanuh's dedicated Avni (provision/tofu/envs/tanuhsamvit), in account 458149162631,
+# at https://tanuhsamvit.avniproject.org. A fresh install that runs production's builds.
+#
+# Modelled on vapt_vars.yml, which follows prod_vars.yml. Differences from production:
+#   - its own database, Cognito pool, bucket and hostnames
+#   - sized small: one t4g.medium app host shared with the rules server, t4g.small ETL and
+#     integration hosts, a t3.medium for Superset
+#   - no Metabase and no physician webapp; Tanuh's Superset is the only reporting system
+#   - outbound integrations (MSG91, Glific, Exotel, AMRIT, Bahmni) are off until Tanuh needs one
+#   - no Bugsnag and no New Relic yet (docs/tanuhsamvit.md lists what monitoring there is)
+#
+# Secrets are passed in by the Makefile as tsv_* extra-vars (scripts/tanuhsamvit-extra-vars.py),
+# read from Secrets Manager and SSM under /avni/tanuhsamvit/ -- never written here.
+
+env: tanuhsamvit
+
+# --- Where things are -------------------------------------------------------
+avni_appserver_app_url: "tanuhsamvit.avniproject.org"
+avni_base_url: "https://tanuhsamvit.avniproject.org"
+
+avni_server_db_host: "{{ tsv_db_host }}"
+avni_server_read_db_host: "{{ tsv_db_host }}"   # no read replica
+avni_server_db_port: "5432"
+avni_server_db_schema: "public"
+avni_server_db_user: "openchs"
+avni_server_db_password: "{{ tsv_db_password }}"
+
+# --- JVM ---------------------------------------------------------------------
+#
+# Production's flags with a heap for a t4g.medium (4 GiB) that also runs the rules server (Node,
+# a few hundred MB) and nginx. Production runs -Xms2560m -Xmx5120m on its own host.
+avni_server_opts: >-
+  -Dlogging.file.name={{ avni_server_access_log_dir }}/chs.log
+  -Dlogging.logback.rollingpolicy.max-file-size=5mb
+  -Dlogging.logback.rollingpolicy.max-history=180
+  -Dserver.tomcat.accesslog.max-days=180
+  -Xms1536m -Xmx2048m
+  -XX:MaxMetaspaceSize=384m -XX:CompressedClassSpaceSize=128m
+  -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath={{ avni_server_access_log_dir }}/
+  -XX:OnOutOfMemoryError="/bin/kill -9 %p"
+  -XX:ErrorFile={{ avni_server_access_log_dir }}/jvm.log
+  -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
+
+# Production's flags with a heap that fits a t4g.small (2 GiB) beside nginx. Production runs
+# -Xms1228m -Xmx1228m.
+etl_server_opts: >-
+  -Xms768m -Xmx1024m
+  -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=128m
+  -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/avni-etl-service/
+  -XX:OnOutOfMemoryError="/bin/kill -9 %p"
+  -XX:ErrorFile=/var/log/avni-etl-service/jvm.log
+  -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
+
+# --- Identity: Cognito, as production -----------------------------------------
+avni_idp_type: "cognito"
+avni_server_idp_type: "cognito"
+avni_server_cognito_user_pool_id: "{{ tsv_cognito_user_pool_id }}"
+avni_server_cognito_client_id: "{{ tsv_cognito_client_id }}"
+avni_server_keycloak_enabled: "false"
+avni_server_keycloak_url: ""
+avni_server_keycloak_client_secret: ""
+
+# --- Storage ------------------------------------------------------------------
+#
+# One static key for S3 and Cognito: avni-server uses OPENCHS_IAM_USER_* for both, never the
+# instance profile. The module scopes it to this environment's bucket and user pool.
+avni_server_media_bucket_name: "{{ tsv_media_bucket }}"
+avni_server_iam_username: ""
+avni_server_iam_access_key: "{{ tsv_media_access_key }}"
+avni_server_iam_secret_access_key: "{{ tsv_media_secret_key }}"
+
+# --- Outbound integrations: off until Tanuh needs one -------------------------------
+avni_server_msg91_authkey: ""
+lahi_glific_gcp_project_id: ""
+lahi_glific_gcp_dataset_name: ""
+lahi_schedule_cron: "-"
+avni_server_minio_enabled: "false"
+avni_server_minio_url: ""
+avni_server_minio_access_key: ""
+avni_server_minio_secret_access_key: ""
+avni_ai_server_url: ""
+avni_copilot_enabled: "false"
+avni_copilot_token: ""
+avni_copilot_form_validation_api_key: ""
+avni_server_bugsnag_api_key: ""
+avni_server_bugsnag_release_stage: "tanuhsamvit"
+
+# --- Host firewall -------------------------------------------------------------
+#
+# ufw_allowed_ports is set in each tanuhsamvit_*.yml play, not here: vars_files outrank play vars,
+# so a list here would replace every play's own.
+
+# --- Server settings, as production ----------------------------------------------
+avni_server_host: "localhost"
+avni_server_port: "8021"
+avni_server_mode: "live"
+avni_server_static_content_path: "/var/www/avni_server/"
+avni_server_access_log_dir: "/var/log/avni_server"
+auth_log_retention_weeks: 27
+avni_server_open_redirect_url: "https://play.google.com/store/apps/details?id=com.openchsclient"
+avni_server_show_sql: "false"
+avni_server_cache_max_entries: "100"
+avni_server_cache_ttl_seconds: "300"
+avni_server_cache_max_weight: "3000"
+avni_csrf_enabled: "false"
+avni_web_validhosts: ""
+openchs_csp_enabled: "false"
+openchs_csp_allowed_hosts: ""
+avni_enhanced_validation: "false"
+avni_blacklisted_urls_file_path: "/etc/avni_blacklisted_urls.json"
+avni_blacklisted_urls: '["/profile/**", "/manifest.json"]'
+avni_send_exception_in_response: "true"
+avni_webapp_timeout: "21600"
+avni_endpoint_end_of_life_1: "2024-09-27"
+avni_server_legacy_longitudinal_export_limit: "30000"
+avni_show_templates: "true"
+avni_default_org_user_db_password: "{{ tsv_default_org_user_db_password }}"
+avni_server_model_key_encryption_key: ""
+avni_server_storage_credentials_key: ""
+
+# --- Reporting: Superset only ---------------------------------------------------
+avni_reporting_system_0_name: "Superset Reports"
+avni_reporting_system_0_url: "https://superset.tanuhsamvit.avniproject.org/login/"
+avni_reporting_system_1_name: ""
+avni_reporting_system_1_url: ""
+avni_reporting_system_2_name: ""
+avni_reporting_system_2_url: ""
+# No Metabase here. avni_reporting_metabase_api_url and the metabase_db_* settings are left
+# undefined on purpose: roles/avni_appserver/templates/appserver.conf.j2 then exports none of the
+# METABASE_* variables and avni-server keeps its defaults (self-service off), where empty values
+# would hand it an empty JDBC URL.
+
+# --- Rules server (on the app host; avni-server calls it at localhost:3000) -----
+openchs_upload_user_password: "{{ tsv_upload_user_password }}"
+
+# --- ETL ------------------------------------------------------------------------
+etl_appserver_app_url: "tanuhsamvit.avniproject.org"
+etl_appserver_db_url: "jdbc:postgresql://{{ tsv_db_host }}:5432/openchs"
+etl_appserver_db_password: "{{ tsv_db_password }}"
+etl_allowed_origins: "https://tanuhsamvit.avniproject.org"
+etl_bucket_name: "{{ tsv_media_bucket }}"
+etl_bucket_access_key: "{{ tsv_media_access_key }}"
+etl_bucket_access_secret_key: "{{ tsv_media_secret_key }}"
+etl_cognito_client_id: "{{ tsv_cognito_client_id }}"
+etl_cognito_user_pool: "{{ tsv_cognito_user_pool_id }}"
+bugsnag_api_key: ""
+bugsnag_stage: "tanuhsamvit"
+scheduled_job_trigger_misfire_threshold: "4800000"
+scheduled_job_repeat_interval: "360"
+
+# --- Integration ------------------------------------------------------------------
+#
+# The service and its admin app, with every integration's schedule off ("-"). Turning one on
+# means its credentials in SSM, its variables here and its cron.
+int_appserver_app_url: "integration.tanuhsamvit.avniproject.org"
+int_appserver_db_url: "jdbc:postgresql://{{ tsv_db_host }}:5432/avni_int"
+int_appserver_db_password: "{{ tsv_integration_db_password }}"
+# Production's flags with a heap that fits a t4g.small beside nginx.
+int_server_opts: " --enable-preview -Xms512m -Xmx1024m"
+avni_api_url: "https://tanuhsamvit.avniproject.org"
+healthcheck_ping_key: ""
+power_avni_api_user: ""
+power_avni_api_password: ""
+power_exotel_api_key: ""
+power_exotel_api_token: ""
+power_exotel_api_account_sid: ""
+power_exotel_api_subdomain: ""
+power_schedule_cron: "-"
+amrit_server_url: ""
+amrit_server_user: ""
+amrit_server_password: ""
+amrit_avni_api_user: ""
+amrit_avni_api_password: ""
+amrit_schedule_cron: "-"
+amrit_app_tasks: "None"
+lahi_avni_api_user: ""
+lahi_avni_api_password: ""
+lahi_avni_api_url: ""
+
+# --- Reporting host: Tanuh Superset -----------------------------------------------
+# Superset's own metadata database. Tanuh's reporting data source is connected inside Superset
+# once there is data to report on.
+tanuh_superset_db_dbname: "superset"
+tanuh_superset_db_user: "superset_user"
+tanuh_superset_db_pass: "{{ tsv_superset_db_password }}"
+tanuh_superset_db_host: "{{ tsv_db_host }}"
+tanuh_superset_secret_key: "{{ tsv_superset_secret_key }}"
+tanuh_superset_admin_username: "admin"
+tanuh_superset_admin_password: "{{ tsv_superset_admin_password }}"
+tanuh_superset_admin_email: "avni@samanvayfoundation.org"
+# 3 GB, not production's 2: `superset db upgrade` was killed (rc 137) at 2 GB on a fresh metadata
+# database in VAPT. The t3.medium (4 GiB) runs nothing else.
+superset_memory_limit: "3g"
+docker_apt_release: "{{ ansible_distribution_release }}"

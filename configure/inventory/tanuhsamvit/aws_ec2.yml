@@ -1,0 +1,26 @@
+# Dynamic inventory for tanuhsamvit, Tanuh's dedicated Avni (provision/tofu/envs/tanuhsamvit),
+# in account 458149162631.
+#
+# As inventory/vapt: no host has a public address, so hosts are reached by instance ID through
+# the Instance Connect Endpoint, and found by the Environment and Role tags the OpenTofu module
+# sets. A replaced instance needs no edit here.
+---
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - ap-south-1
+
+filters:
+  tag:Environment: tanuhsamvit
+  instance-state-name: running
+
+hostnames:
+  - instance-id
+
+groups:
+  # avni-server, avni-webapp and the rules server, as production's app host.
+  avniservers: tags.Role == 'avni-server'
+  etlservers: tags.Role == 'avni-etl'
+  integrationservers: tags.Role == 'avni-integration'
+  # Tanuh's Superset only.
+  reporting: tags.Role == 'reporting'

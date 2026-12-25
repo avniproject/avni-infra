@@ -64,6 +64,9 @@ module "avni_env" {
 
   enable_integration         = true
   integration_instance_class = "t4g.small"
+  # nginx keeps the admin app to the host itself, as production's int_admin_public: false; the
+  # load balancer checks a page nginx serves on its own (tanuhsamvit_integration_servers.yml).
+  integration_health_path = "/lb-health"
 
   enable_reporting_host    = true
   reporting_architecture   = "amd64"
