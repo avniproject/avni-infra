@@ -1,0 +1,122 @@
+# tanuhsamvit runbook
+
+Tanuh's dedicated Avni, at `https://tanuhsamvit.avniproject.org`, in AWS account tanuh-dedicated-saas (458149162631). A fresh install that runs production's builds. Decisions and open questions are in [tanuh-open-questions.md](tanuh-open-questions.md); what runs where for Tanuh is in [tanuh-inventory.md](tanuh-inventory.md).
+
+| Piece | Where | Address |
+|---|---|---|
+| avni-server, avni-webapp, rules-server | App host, t4g.medium | `tanuhsamvit.avniproject.org` (rules-server is local to the host, port 3000) |
+| avni-etl | ETL host, t4g.small | `tanuhsamvit.avniproject.org/etl` |
+| avni-integration-service and its admin app | Integration host, t4g.small | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
+| Tanuh's Superset | Reporting host, t3.medium | `superset.tanuhsamvit.avniproject.org` |
+| Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.medium, single-AZ | Private |
+
+Infrastructure: `provision/tofu/envs/tanuhsamvit` (OpenTofu, module `avni-env`). Configuration: `configure/tanuhsamvit_*.yml` and `configure/group_vars/tanuhsamvit_vars.yml`, run through the `tanuhsamvit-*` targets in `configure/Makefile`. Every host is private; SSH goes through the EC2 Instance Connect Endpoint (`configure/scripts/eice-ssh-proxy.sh`).
+
+## Credentials
+
+```
+aws sso login --profile tanuh-dedicated-saas
+eval "$(aws configure export-credentials --profile tanuh-dedicated-saas --format env)"
+```
+
+The make targets check the credentials are for 458149162631 and stop otherwise.
+
+## Where secrets live
+
+All in the account, none in the repo:
+
+| Secret | Where |
+|---|---|
+| Database master password (`openchs`) | Secrets Manager, managed by RDS; `tofu output db_master_secret_arn` |
+| Media bucket key (avni-server and ETL use it for S3 and Cognito) | SSM `/avni/tanuhsamvit/media-access-key-id`, `media-secret-access-key`, written by OpenTofu |
+| Superset's database password, secret key and admin password; the integration database password; the default organisation-user database password; upload-user's password | SSM `/avni/tanuhsamvit/*`, created on first use by `configure/scripts/tanuhsamvit-extra-vars.py` and never overwritten |
+| OpenTofu state | S3 `avni-tofu-state-458149162631`, encrypted with the KMS key `alias/avni-tofu-state` |
+
+`make tanuhsamvit-vars` gathers them into `/tmp/avni-tanuhsamvit-deployables/extra-vars.json`, readable only by you. Delete it when done.
+
+## Before the first apply
+
+1. **Production's builds.** Find the commit and CircleCI artefact URL of production's current build of avni-server, avni-webapp, avni-etl, rules-server, avni-integration-service and the integration admin app, from the last successful production deploy of each on CircleCI. Put them in `configure/tanuhsamvit.mk` (ignored by git); the Makefile's tanuhsamvit section shows the variable names.
+2. **Approval.** The apply creates about 145 resources in 458149162631. The Superset step changes production's ECR repository policy in the management account. Both need a go-ahead.
+
+## First build
+
+In order. Steps marked *person* connect to the database or change the management account, and are run by a person, not by an agent.
+
+1. Apply: `cd provision/tofu/envs/tanuhsamvit && tofu plan -out=first.tfplan && tofu apply first.tfplan`.
+2. Confirm the alerts subscription: AWS emails avni-infra@samanvayfoundation.org a confirmation link. Nothing is delivered until it is clicked. Until the hosts are configured, the load balancer alarms will fire; that is expected.
+3. *Person.* Let the reporting host pull Superset's image: add a statement to the management account's ECR repository `avniproject/tanuh-superset` that allows `arn:aws:iam::458149162631:role/avni-tanuhsamvit-instance` (check the name with `tofu state show 'module.avni_env.aws_iam_role.instance'`) `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` and `ecr:BatchCheckLayerAvailability`, as the `VaptPull` statement does for VAPT.
+4. From `configure/`: `make tanuhsamvit-hosts`, then `make tanuhsamvit-ping`. All four hosts should answer.
+5. `make tanuhsamvit-publish`: copies the six builds into `s3://avni-tanuhsamvit-458149162631/deployables/`.
+6. *Person.* `make tanuhsamvit-db-bootstrap`: extensions, avni-server's roles, and the `avni_int` and `superset` databases.
+7. `make tanuhsamvit-configure-server`: avni-server's first start runs Flyway, which builds the schema. Wait until `https://tanuhsamvit.avniproject.org` answers.
+8. *Person.* `make tanuhsamvit-db-bootstrap` again: the grants on the tables Flyway made.
+9. `make tanuhsamvit-configure-rules`
+10. `make tanuhsamvit-configure-etl`
+11. `make tanuhsamvit-configure-integration`
+12. `make tanuhsamvit-configure-reporting`. Superset's first start upgrades its metadata database; give it a few minutes.
+13. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
+    ```
+    aws cognito-idp admin-create-user --user-pool-id <pool> --username admin \
+      --user-attributes Name=custom:userUUID,Value=<uuid> Name=email,Value=<address> Name=email_verified,Value=true \
+      --message-action SUPPRESS
+    aws cognito-idp admin-set-user-password --user-pool-id <pool> --username admin --password '<password>' --permanent
+    ```
+    `<pool>` is `tofu output -raw cognito_user_pool_id`. Keep the password in SSM as `/avni/tanuhsamvit/admin-password`.
+14. *Person.* Create `upload-user`. The rules server signs in as it during CSV uploads, with the password in SSM `/avni/tanuhsamvit/upload-user-password`. It needs an Avni user and a Cognito user of the same name. How production's was made is not recorded; work it out with the Avni team before uploads are used.
+15. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), and check that every alarm is OK in CloudWatch.
+
+## Deploying a new release
+
+Production's builds, so a release here follows a production release. When it follows, and with what approval, is open question 3 in [tanuh-open-questions.md](tanuh-open-questions.md).
+
+1. Update the commits and URLs in `configure/tanuhsamvit.mk` for the services that changed.
+2. `make tanuhsamvit-publish`
+3. The `tanuhsamvit-configure-*` target for each changed service.
+
+To roll back, set the previous commits in `tanuhsamvit.mk` and run the same targets: the bucket keeps every published build, named by commit. The webapps and the rules server also keep the previous version on the host as `<dir>.old`.
+
+avni-server is a single instance. A deploy restarts it and users see a short outage; pick a quiet time and tell Tanuh.
+
+## The integration admin app
+
+The admin app answers only from the integration host itself, as production's does. To reach it, tunnel to port 6013:
+
+```
+ssh -o ProxyCommand="configure/scripts/eice-ssh-proxy.sh %h" -i ~/.ssh/id_ed25519 \
+  -L 6013:localhost:6013 ubuntu@<integration instance id>
+```
+
+Then open `http://localhost:6013`. `tofu output instance_ids` gives the instance ID.
+
+Every integration's schedule is off. Turning one on means its credentials in SSM, its variables in `group_vars/tanuhsamvit_vars.yml` (copied from production's) and a cron that is not `-`.
+
+## Backups and restore
+
+| What | How it is kept | How to restore |
+|---|---|---|
+| Database | RDS automated backups, 7 days, with point-in-time restore. Deletion protection is on. A final snapshot is taken if the instance is ever destroyed | Restore to a new instance (console or `aws rds restore-db-instance-to-point-in-time`), check it, then point the hosts at it: set the new endpoint and re-run the configure targets |
+| Media (photos, extension files) | S3 versioning. An overwritten or deleted object's previous version is kept 90 days. `tofu destroy` refuses a non-empty bucket | Copy the earlier version back, or remove the delete marker |
+| Hosts | Not backed up. Each is rebuilt from OpenTofu and Ansible | Replace the instance with `tofu apply -replace`, then re-run its configure target |
+| Secrets | SSM and Secrets Manager | |
+
+Try a database restore once, before Tanuh's users depend on this environment.
+
+## Monitoring
+
+Alarms email avni-infra@samanvayfoundation.org through SNS topic `avni-tanuhsamvit-alerts`:
+
+- a load balancer target unhealthy for 5 minutes: app, ETL, integration, Superset
+- avni-server returning more than 20 5xx responses in each of two 5-minute periods
+- a host failing its EC2 status checks for 5 minutes
+- the database's CPU above 80% for 15 minutes
+- the database's free storage below 15%. Storage autoscaling is off by design, so a full volume stops the database
+- the monthly budget (USD 300): 80% spent, or 100% forecast
+
+GuardDuty findings and CloudTrail changes in this account reach the same list through the organisation-wide setup in the management account.
+
+Not set up yet: New Relic, Bugsnag, and shipping application logs to CloudWatch. Logs are on the hosts (`/var/log/avni_server`, `/var/log/avni-etl-service`, the rules server's under pm2).
+
+## Costs
+
+Every resource is tagged `Client=tanuh-dedicated-saas` and `Environment=tanuhsamvit`. This account's costs are kept out of Tanuh's pass-through bill (`billing/tanuh_cost_report.py`), which selects `Client=tanuh`.

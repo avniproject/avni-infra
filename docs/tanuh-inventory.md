@@ -11,7 +11,7 @@ What runs where for Tanuh, by AWS account. Keep it current: when a Tanuh service
 | Samanvay Ops (management) | 118388513628 | Avni's shared production, which holds Tanuh's organisations, and Tanuh's physician webapp and Superset |
 | tanuh-staging | 234432913930 | Tanuh-specific services, staging |
 | tanuh-prod | 733316173552 | Tanuh-specific services, production |
-| tanuh-dedicated-saas | 458149162631 | The dedicated Avni installation for Tanuh, `tanuhsamvit.avniproject.org`. Planned; not built yet |
+| tanuh-dedicated-saas | 458149162631 | The dedicated Avni installation for Tanuh, `tanuhsamvit.avniproject.org`. Code ready, not applied yet; runbook: [tanuhsamvit.md](tanuhsamvit.md) |
 | tanuh-load-vapt-etc | 936573213727 | Avni's load-test and VAPT environments. VAPT includes copies of Tanuh's Superset and physician webapp |
 
 All are in the Tanuh organisational unit, except the management account. CloudTrail (organisation trail) and GuardDuty cover every account.

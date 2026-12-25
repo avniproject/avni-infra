@@ -100,4 +100,12 @@ module "avni_env" {
   enable_db_autostop = false
 
   monthly_budget_usd = 300
+
+  # Operations (docs/tanuhsamvit.md): alarms and budget notices to the same list GuardDuty's
+  # findings reach; the subscription needs its confirmation link clicked once after apply.
+  alert_email = "avni-infra@samanvayfoundation.org"
+
+  # Tanuh's photos and extension files: an overwrite or delete can be undone for 90 days, and
+  # destroy refuses a non-empty bucket.
+  media_versioning = true
 }

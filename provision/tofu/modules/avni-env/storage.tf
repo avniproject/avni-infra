@@ -57,9 +57,41 @@ data "aws_s3_bucket" "env" {
 resource "aws_s3_bucket" "media" {
   count = var.enable_media_bucket ? 1 : 0
 
-  bucket        = "${local.name}-media-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true
+  bucket = "${local.name}-media-${data.aws_caller_identity.current.account_id}"
+  # A throwaway environment's media goes with it. A versioned bucket holds real users' media:
+  # destroy then fails on a non-empty bucket rather than delete it.
+  force_destroy = !var.media_versioning
   tags          = { Name = "${local.name}-media" }
+}
+
+resource "aws_s3_bucket_versioning" "media" {
+  count  = var.enable_media_bucket && var.media_versioning ? 1 : 0
+  bucket = aws_s3_bucket.media[0].id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "media" {
+  count  = var.enable_media_bucket && var.media_versioning ? 1 : 0
+  bucket = aws_s3_bucket.media[0].id
+
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration {
+      noncurrent_days = var.media_noncurrent_days
+    }
+    expiration {
+      expired_object_delete_marker = true
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.media]
 }
 
 resource "aws_s3_bucket_public_access_block" "media" {

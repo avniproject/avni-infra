@@ -43,6 +43,8 @@ resource "aws_cloudwatch_metric_alarm" "free_storage" {
   }
 
   alarm_description = "Autoscaling is off by design; a full volume stops the instance. Rebuild or prune before this fires."
+  alarm_actions     = local.alarm_actions
+  ok_actions        = local.alarm_actions
   tags              = { Name = "${local.name}-free-storage" }
 }
 
@@ -55,4 +57,16 @@ resource "aws_budgets_budget" "this" {
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  # With alerting on: 80% of the limit spent, and 100% forecast.
+  dynamic "notification" {
+    for_each = local.alerting ? [["ACTUAL", 80], ["FORECASTED", 100]] : []
+    content {
+      notification_type         = notification.value[0]
+      comparison_operator       = "GREATER_THAN"
+      threshold                 = notification.value[1]
+      threshold_type            = "PERCENTAGE"
+      subscriber_sns_topic_arns = local.alarm_actions
+    }
+  }
 }

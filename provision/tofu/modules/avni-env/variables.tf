@@ -642,3 +642,27 @@ variable "db_backup_retention_days" {
   type        = number
   default     = null
 }
+
+variable "alert_email" {
+  description = "Address that alarms and budget notifications email, through an SNS topic. Null leaves alerting off (alerting.tf); the load-test and VAPT environments leave it so."
+  type        = string
+  default     = null
+}
+
+variable "alert_5xx_per_5min" {
+  description = "5xx responses from avni-server in a 5-minute period above which, twice running, the app-5xx alarm fires."
+  type        = number
+  default     = 20
+}
+
+variable "media_versioning" {
+  description = "Version the media bucket, so an overwritten or deleted photo or extension file can be restored. Older versions expire after media_noncurrent_days."
+  type        = bool
+  default     = false
+}
+
+variable "media_noncurrent_days" {
+  description = "Days an overwritten or deleted media object's older version is kept, with media_versioning."
+  type        = number
+  default     = 90
+}
