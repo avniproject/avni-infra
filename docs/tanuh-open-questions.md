@@ -1,0 +1,72 @@
+# Tanuh infrastructure: open questions
+
+A running list of questions about Tanuh's infrastructure that are not yet decided. Add a question when it comes up; when one is decided, move it to **Decided** with the date and who decided it.
+
+The dedicated installation this mostly concerns is in the `tanuh-dedicated-saas` account (458149162631), at `tanuhsamvit.avniproject.org`. What runs where today is in [tanuh-inventory.md](tanuh-inventory.md).
+
+## Open
+
+### 1. Do Superset and the physician webapp move to the SaaS account?
+
+*Raised 25 Dec 2026.*
+
+**Today:**
+- Tanuh's Superset (`tanuh-reporting-superset.avniproject.org`) and the physician webapp (`tanuh.avniproject.org`) share one host in the management account (118388513628): `tanuh-physician-app-superset`, i-02a4312ae6e429d68, a t3.medium. It sits behind production's `reporting-alb`.
+- The Superset image is in the management account's ECR (`avniproject/tanuh-superset`).
+
+**The plan so far:** the dedicated installation runs its own Superset. The physician webapp is not in it.
+
+**To decide:**
+- Does production Tanuh Superset move to the SaaS account, or run in both places for a while?
+- Does the physician webapp move? If it does, which Avni does it talk to: shared production or the dedicated installation?
+- If anything moves, what is the cut-over: DNS change, data, users?
+
+### 2. How is UAT/staging provided for the SaaS installation?
+
+*Raised 25 Dec 2026.*
+
+This is about a UAT/staging copy of the core Avni services: avni-server with avni-webapp, rules-server, integration and ETL.
+
+**Options:**
+
+| Option | For | Against |
+|---|---|---|
+| **A separate UAT/staging environment.** A second `avni-env` environment, with its own VPC, database and zone (such as `uat.tanuhsamvit.avniproject.org`), in the same account or another | Releases and infrastructure changes can be tried before they reach production; a fault or heavy test load in UAT cannot touch production data or performance | A second set of hosts, database and load balancer to pay for and keep up to date; two deployments for every release |
+| **A tenant on the production SaaS environment.** One or more UAT/staging organisations on the production installation | Nothing extra to run or pay for; UAT sees exactly production's version and configuration | Cannot be used to try a new Avni release or an infrastructure change before production, since both are always on the same version; UAT activity shares production's database and capacity; test and real data sit in one database, separated only by organisation |
+
+**To decide:**
+- Which option? The answer depends partly on question 3: a release cycle that tests releases before they go live needs a separate environment.
+- If it's a separate environment: in the same account or a separate one?
+- If it's a tenant: how UAT organisations are named and kept apart (users, catchments, reporting access), and whether ETL should leave them out.
+
+### 3. What is the deployment lifecycle for the SaaS environment?
+
+*Raised 25 Dec 2026.*
+
+**The plan so far:** the first install uses the same builds as production. They are pinned in the Makefile and copied into the environment's own bucket, as for VAPT.
+
+**Options:**
+
+| Option | For | Against |
+|---|---|---|
+| Same day as each Avni release | Tanuh gets fixes at once; one version to support | Tanuh is exposed to a release before it has settled on shared production |
+| A week after each Avni release | Production finds the problems first | Two versions in support for a week; hotfixes need their own path |
+| Manual approval for each release | Tanuh controls timing, for example around their own UAT | Releases can fall behind and pile up; someone has to own the approval |
+
+**To decide:**
+- Which option, or which mix (for example, a week later by default, with manual approval to go live)?
+- Who approves: Samanvay, Tanuh or both?
+- Do security fixes skip the wait?
+- Does a release go to the UAT environment from question 2 first?
+- Do Tanuh's own components (Superset image, physician webapp) follow the same cycle, or their own?
+- Does deployment stay as `make` targets, or become a CircleCI deploy job with an approval step? The job would use an OIDC role in 458149162631.
+
+## Decided
+
+| Date | Decision | By |
+|---|---|---|
+| 25 Dec 2026 | The dedicated installation is a fresh install. Tanuh's organisations stay on shared production, and so do the SAMVIT feed and the Tanuh database link (see [tanuh-link.md](tanuh-link.md)). | Joy |
+| 25 Dec 2026 | Services: avni-server with avni-webapp, rules-server, integration, ETL and Tanuh's Superset. No Metabase. | Joy |
+| 25 Dec 2026 | Start small (VAPT-sized hosts) and scale up before go-live. | Joy |
+| 25 Dec 2026 | Same builds as production for the first install. | Joy |
+| 25 Dec 2026 | DQS and the other Tanuh-specific services in `tanuh-staging` and `tanuh-prod` (the SAMVIT dashboard, Samiksha) stay in those accounts. They do not move to the SaaS account. Superset and the physician webapp are question 1. | Joy |
