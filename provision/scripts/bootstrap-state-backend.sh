@@ -16,6 +16,8 @@ set -euo pipefail
 PROFILE="${AVNI_AWS_PROFILE:-avni-load-test}"
 REGION="${AVNI_AWS_REGION:-ap-south-1}"
 CLIENT="${AVNI_CLIENT:-Tanuh}"
+# The environment the backend serves, for its tags and the key's description.
+ENVIRONMENT="${AVNI_ENVIRONMENT:-loadtest}"
 PROD_ACCOUNT=118388513628
 ALIAS="alias/avni-tofu-state"
 
@@ -63,10 +65,10 @@ if aws_ kms describe-key --key-id "$ALIAS" >/dev/null 2>&1; then
   echo "KMS: $ALIAS exists, reusing"
 else
   KEY_ID=$(aws_ kms create-key \
-    --description "OpenTofu state and plan encryption - Avni load-test" \
+    --description "OpenTofu state and plan encryption - Avni $ENVIRONMENT" \
     --key-usage ENCRYPT_DECRYPT --key-spec SYMMETRIC_DEFAULT \
     --tags "TagKey=Client,TagValue=$CLIENT" \
-           "TagKey=Environment,TagValue=loadtest" \
+           "TagKey=Environment,TagValue=$ENVIRONMENT" \
            "TagKey=ManagedBy,TagValue=manual-bootstrap" \
     --query 'KeyMetadata.KeyId' --output text)
   aws_ kms create-alias --alias-name "$ALIAS" --target-key-id "$KEY_ID"
@@ -87,7 +89,7 @@ else
 fi
 
 awsg_ s3api put-bucket-tagging --bucket "$BUCKET" --tagging \
-  "TagSet=[{Key=Client,Value=$CLIENT},{Key=Environment,Value=loadtest},{Key=ManagedBy,Value=manual-bootstrap}]"
+  "TagSet=[{Key=Client,Value=$CLIENT},{Key=Environment,Value=$ENVIRONMENT},{Key=ManagedBy,Value=manual-bootstrap}]"
 awsg_ s3api put-bucket-versioning --bucket "$BUCKET" \
   --versioning-configuration Status=Enabled
 awsg_ s3api put-public-access-block --bucket "$BUCKET" \
@@ -123,7 +125,7 @@ awsg_ s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" \
   }'
 echo "S3: tagging, versioning, SSE-KMS, public-access-block, TLS-only policy and lifecycle applied"
 echo
-echo "Wire these into provision/tofu/envs/loadtest/versions.tf:"
+echo "Wire these into the backend block of provision/tofu/envs/<env>/versions.tf:"
 echo "  bucket  = $BUCKET"
 echo "  kms_arn = $KEY_ARN"
 echo "  region  = $REGION"
