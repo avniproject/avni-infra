@@ -606,3 +606,33 @@ variable "alb_access_logs" {
   type        = bool
   default     = false
 }
+
+variable "enable_integration" {
+  description = "Run avni-integration-service on a host of its own, at integration.<zone_name> (integration.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "integration_instance_class" {
+  description = "Instance type for the integration host. Graviton: the service is plain Java."
+  type        = string
+  default     = "t4g.small"
+}
+
+variable "integration_port" {
+  description = "Port the load balancer forwards to on the integration host: nginx, which serves the admin app and proxies to the service."
+  type        = number
+  default     = 80
+}
+
+variable "db_deletion_protection" {
+  description = "RDS deletion protection. Off by default, for the disposable environments; turn it on for any environment that holds real data. A destroy then fails until it is turned off again."
+  type        = bool
+  default     = false
+}
+
+variable "db_backup_retention_days" {
+  description = "Days of RDS automated backups (point-in-time recovery). null leaves the RDS default, as the disposable environments have always had."
+  type        = number
+  default     = null
+}

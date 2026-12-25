@@ -163,6 +163,8 @@ resource "aws_db_instance" "this" {
   # in its Terraform; this does not.
   manage_master_user_password = true
 
+  backup_retention_period = var.db_backup_retention_days
+
   multi_az               = var.db_multi_az
   db_subnet_group_name   = aws_db_subnet_group.this.name
   parameter_group_name   = aws_db_parameter_group.this.name
@@ -183,7 +185,7 @@ resource "aws_db_instance" "this" {
   # The environment is disposable by design, so destroy must work. A final
   # snapshot is still taken by default, because a run's database is sometimes
   # worth keeping long enough to ask it a question.
-  deletion_protection       = false
+  deletion_protection       = var.db_deletion_protection
   skip_final_snapshot       = !var.retain_on_destroy
   final_snapshot_identifier = var.retain_on_destroy ? "${local.name}-final-${formatdate("YYYYMMDDhhmmss", timestamp())}" : null
 

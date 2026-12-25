@@ -120,6 +120,16 @@ locals {
         arch        = var.reporting_architecture
       }
     } : {},
+    var.enable_integration ? {
+      "integration" = {
+        role          = "avni-integration"
+        instance_type = var.integration_instance_class
+        root_volume   = 30
+        sg            = aws_security_group.integration[0].id
+        public        = false
+        monitoring    = false
+      }
+    } : {},
     var.enable_loader ? {
       "loader" = {
         role          = "loader"

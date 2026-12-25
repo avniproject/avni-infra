@@ -65,6 +65,15 @@ resource "aws_route53_record" "app" {
 # replaced in place.
 # ---------------------------------------------------------------------------
 
+# Names besides the zone apex: one per reporting hostname, then the integration host's. With neither,
+# the list is empty and the certificate has no alternative names, as before.
+locals {
+  cert_sans = concat(
+    [for k in sort(keys(var.reporting_hostnames)) : "${k}.${var.zone_name}"],
+    var.enable_integration ? ["integration.${var.zone_name}"] : [],
+  )
+}
+
 resource "aws_acm_certificate" "this" {
   count = var.acm_certificate_arn == null ? 1 : 0
 
@@ -72,7 +81,7 @@ resource "aws_acm_certificate" "this" {
   validation_method = "DNS"
   # null, not an empty list, when there are none -- so an environment without reporting hostnames
   # plans no change to its existing certificate.
-  subject_alternative_names = length(var.reporting_hostnames) > 0 ? [for k in sort(keys(var.reporting_hostnames)) : "${k}.${var.zone_name}"] : null
+  subject_alternative_names = length(local.cert_sans) > 0 ? local.cert_sans : null
 
   tags = { Name = local.name }
 
