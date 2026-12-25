@@ -1,0 +1,100 @@
+# ---------------------------------------------------------------------------
+# tanuhsamvit: the dedicated Avni installation for Tanuh
+#
+# Account tanuh-dedicated-saas (458149162631), at https://tanuhsamvit.avniproject.org. Decided on
+# 25 Dec 2026 (docs/tanuh-open-questions.md): a fresh install, not a move of Tanuh's organisations
+# off shared production; Tanuh's Superset and no Metabase; small to start, scaled up before go-live;
+# the same builds as production. What runs where is in docs/tanuh-inventory.md.
+#
+# Services and hosts:
+#   avni-server + avni-webapp, rules-server   app host            https://tanuhsamvit.avniproject.org
+#   avni-etl                                  ETL host            /etl on the same name
+#   avni-integration-service                  integration host    https://integration.tanuhsamvit.avniproject.org
+#   Tanuh's Superset                          reporting host      https://superset.tanuhsamvit.avniproject.org
+#   Postgres 16                               RDS
+#
+# Made once, before the first apply, and kept when the environment is destroyed:
+#   AVNI_AWS_PROFILE=tanuh-dedicated-saas AVNI_ENVIRONMENT=dedicated-saas provision/scripts/bootstrap-state-backend.sh
+#   AVNI_AWS_PROFILE=tanuh-dedicated-saas AVNI_EXPECT_ACCOUNT=458149162631 \
+#     AVNI_ZONE_NAME=tanuhsamvit.avniproject.org provision/scripts/bootstrap-dns-zone.sh
+#   AVNI_AWS_PROFILE=tanuh-dedicated-saas AVNI_EXPECT_ACCOUNT=458149162631 \
+#     AVNI_ENVIRONMENT=tanuhsamvit provision/scripts/bootstrap-env-bucket.sh
+#   ...and the NS delegation of tanuhsamvit.avniproject.org in avniproject.org (management account).
+# All four were done on 25 Dec 2026.
+#
+# After the first apply: let this environment's instance role pull avniproject/tanuh-superset from
+# the management account's ECR (a statement in that repository's policy, as for VAPT).
+# ---------------------------------------------------------------------------
+
+module "avni_env" {
+  source = "../../modules/avni-env"
+
+  environment = "tanuhsamvit"
+  zone_name   = "tanuhsamvit.avniproject.org"
+  # Distinct from load-test (10.60) and VAPT (10.61). Nothing peers today; distinct ranges keep
+  # that possible.
+  vpc_cidr = "10.62.0.0/16"
+
+  # Public on 443, 80 redirected, as production.
+  public_access = true
+
+  # Production's WAF rules, as VAPT copied them from avni-prod-web-acl on 9 Dec 2026, with VAPT's
+  # host names changed to this zone's. The Metabase rules match nothing here, since this
+  # environment runs no Metabase; they are kept so the file stays comparable with VAPT's.
+  waf_rules_template = file("${path.module}/waf/rules.json.tftpl")
+  waf_ip_sets        = jsondecode(file("${path.module}/waf/ip-sets.json"))
+  alb_access_logs    = true
+
+  # Small to start (decided 25 Dec 2026); sized up before go-live.
+  #   avni-server  t4g.medium (2 vCPU, 4 GiB) -- the JVM, the served webapp and the rules server
+  #                (Node, under pm2) on one host, as production runs them
+  #   avni-etl     t4g.small  (2 vCPU, 2 GiB)
+  #   integration  t4g.small  (2 vCPU, 2 GiB) -- the Java service and nginx for its admin app
+  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- Tanuh's Superset only. x86: the image is published
+  #                for linux/amd64 only
+  #   database     db.t4g.medium (2 vCPU, 4 GiB) -- the smallest class with Performance Insights,
+  #                which the module turns on
+  app_instance_class = "t4g.medium"
+  app_instance_count = 1
+
+  enable_etl         = true
+  etl_instance_class = "t4g.small"
+  # avni-webapp reaches ETL at /etl on its own origin; nginx on the ETL host strips the prefix.
+  etl_route_port = 8080
+
+  enable_integration         = true
+  integration_instance_class = "t4g.small"
+
+  enable_reporting_host    = true
+  reporting_architecture   = "amd64"
+  reporting_instance_class = "t3.medium"
+  reporting_hostnames = {
+    superset = 8088 # Tanuh's Superset image in Docker
+  }
+  # Tanuh's Superset image is in the management account's ECR.
+  ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]
+
+  db_instance_class    = "db.t4g.medium"
+  db_allocated_storage = 50
+  # RDS no longer creates production's 16.8; 16.13, as VAPT.
+  db_engine_version = "16.13"
+  # Single-AZ to start. Multi-AZ before go-live is part of sizing up.
+  db_multi_az = false
+  # This environment will hold real data.
+  db_deletion_protection   = true
+  db_backup_retention_days = 7
+
+  # No load testing here.
+  enable_injector = false
+
+  # Sign-in as production: Cognito, with the SRP flow avni-client and avni-webapp use. Email from
+  # Cognito's own sender to start: production Cognito sent 4 emails in the 90 days to 25 Dec 2026,
+  # well inside its 50 a day. SES (domain verified in this account) is there if that changes.
+  enable_cognito              = true
+  cognito_explicit_auth_flows = ["ALLOW_CUSTOM_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
+
+  # In use all the time; AWS's seven-day restart of a stopped database never arises.
+  enable_db_autostop = false
+
+  monthly_budget_usd = 300
+}

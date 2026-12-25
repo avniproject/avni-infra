@@ -1,0 +1,46 @@
+{
+ "BulgariaScanners": {
+  "version": "IPV4",
+  "addresses": [
+   "195.178.110.0/24"
+  ],
+  "description": "195.178.110.0/24 BG - .64 .65 .60 probed Metabase reset_password Sep 2026, .64 on CERT-In list, .48 scanned Jasper 16 Nov 2026"
+ },
+ "FranceSpammer": {
+  "version": "IPV4",
+  "addresses": [
+   "13.140.128.0/24",
+   "169.40.142.0/24",
+   "169.58.252.128/25",
+   "65.109.253.53/32",
+   "84.247.189.98/32"
+  ],
+  "description": "169.40.142.0/24 FR - Metabase incident range, file probes 2 Dec 2026"
+ },
+ "TaiwanMetabasePoller": {
+  "version": "IPV4",
+  "addresses": [
+   "1.170.200.246/32"
+  ],
+  "description": "1.170.200.246 TW - unauthenticated Metabase api/dataset polling, 18 Nov 2026"
+ },
+ "avni-integration-servers": {
+  "version": "IPV4",
+  "addresses": [
+   "13.201.83.22/32",
+   "3.108.43.21/32",
+   "3.111.166.101/32"
+  ],
+  "description": "Task 86: integration servers allowed to call /executeQuery"
+ },
+ "blocked-scanners": {
+  "version": "IPV4",
+  "addresses": [
+   "43.138.191.189/32",
+   "43.139.53.159/32",
+   "45.135.194.0/24",
+   "45.148.10.0/24"
+  ],
+  "description": "Scanner addresses - 45.148.10.0/24 DMZHOST 11 Nov and Metabase incident range, 43.138.191.189 and 43.139.53.159 scans 4 and 8 Nov 2026, 45.135.194.0/24 DE crawled all hosts 16 Nov 2026"
+ }
+}
