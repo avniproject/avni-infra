@@ -35,8 +35,8 @@ GENERATED = {
     "default-org-user-db-password": lambda: secrets.token_hex(24),
     # The avni_int role's password (tanuhsamvit-db-bootstrap.sql sets it).
     "integration-db-password": lambda: secrets.token_hex(24),
-    # The rules server signs in to avni-server as upload-user with this password. The Cognito
-    # user itself is created by hand with it (docs/tanuhsamvit.md).
+    # upload-user's Cognito password, set by provision/scripts/upload-user.sh. The rules server
+    # signs in as upload-user with it during CSV uploads.
     "upload-user-password": lambda: "Up1-" + secrets.token_hex(12),
 }
 

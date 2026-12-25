@@ -71,6 +71,9 @@ trap cleanup EXIT
 psql -h localhost -p "$LOCAL_PORT" -U "$DB_USER" -d "$DB_NAME" \
      -v ON_ERROR_STOP=1 -f "$SQL_FILE"
 
-echo
-echo "Applied. Restart the server so Flyway retries the migration it failed on:"
-echo "  ssh ... 'sudo systemctl restart avni_server_appserver'"
+# Callers that run other SQL (system-users.sh) turn the Flyway hint off.
+if [ "${AVNI_DB_RESTART_HINT:-yes}" = yes ]; then
+  echo
+  echo "Applied. Restart the server so Flyway retries the migration it failed on:"
+  echo "  ssh ... 'sudo systemctl restart avni_server_appserver'"
+fi

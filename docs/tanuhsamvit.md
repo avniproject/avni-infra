@@ -51,11 +51,12 @@ In order. Steps marked *person* connect to the database or change the management
 6. *Person.* `make tanuhsamvit-db-bootstrap`: extensions, avni-server's roles, and the `avni_int` and `superset` databases.
 7. `make tanuhsamvit-configure-server`: avni-server's first start runs Flyway, which builds the schema. Wait until `https://tanuhsamvit.avniproject.org` answers.
 8. *Person.* `make tanuhsamvit-db-bootstrap` again: the grants on the tables Flyway made.
-9. `make tanuhsamvit-configure-rules`
-10. `make tanuhsamvit-configure-etl`
-11. `make tanuhsamvit-configure-integration`
-12. `make tanuhsamvit-configure-reporting`. Superset's first start upgrades its metadata database; give it a few minutes.
-13. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
+9. *Person.* `make tanuhsamvit-upload-user`: creates `upload-user`, which the rules server signs in as during CSV uploads. On existing installs it was made by hand; `provision/scripts/upload-user.sh` makes it in the shape of the `admin` user Flyway creates (no organisation, account admin), then the Cognito user with its `custom:userUUID` and the password from SSM `/avni/tanuhsamvit/upload-user-password`. Safe to re-run.
+10. `make tanuhsamvit-configure-rules`
+11. `make tanuhsamvit-configure-etl`
+12. `make tanuhsamvit-configure-integration`
+13. `make tanuhsamvit-configure-reporting`. Superset's first start upgrades its metadata database; give it a few minutes.
+14. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
     ```
     aws cognito-idp admin-create-user --user-pool-id <pool> --username admin \
       --user-attributes Name=custom:userUUID,Value=<uuid> Name=email,Value=<address> Name=email_verified,Value=true \
@@ -63,7 +64,6 @@ In order. Steps marked *person* connect to the database or change the management
     aws cognito-idp admin-set-user-password --user-pool-id <pool> --username admin --password '<password>' --permanent
     ```
     `<pool>` is `tofu output -raw cognito_user_pool_id`. Keep the password in SSM as `/avni/tanuhsamvit/admin-password`.
-14. *Person.* Create `upload-user`. The rules server signs in as it during CSV uploads, with the password in SSM `/avni/tanuhsamvit/upload-user-password`. It needs an Avni user and a Cognito user of the same name. How production's was made is not recorded; work it out with the Avni team before uploads are used.
 15. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), and check that every alarm is OK in CloudWatch.
 
 ## Deploying a new release

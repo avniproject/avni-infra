@@ -769,6 +769,7 @@ vapt-configure-reporting: vapt-vars
 #   make tanuhsamvit-db-bootstrap           extensions, roles, avni_int, superset  <- run by a person
 #   make tanuhsamvit-configure-server       Flyway builds the schema on first start
 #   make tanuhsamvit-db-bootstrap           again: grants on the migrated tables   <- run by a person
+#   make tanuhsamvit-upload-user            the rules server's login               <- run by a person
 #   make tanuhsamvit-configure-rules
 #   make tanuhsamvit-configure-etl
 #   make tanuhsamvit-configure-integration
@@ -838,6 +839,12 @@ tanuhsamvit-db-bootstrap: tanuhsamvit-vars
 	AVNI_ENVIRONMENT=tanuhsamvit AVNI_TOFU_DIR=$(abspath $(TSV_TF_DIR)) \
 	AVNI_DB_SQL=$(abspath ../provision/scripts/tanuhsamvit-db-bootstrap.sql) AVNI_DB_LOCAL_PORT=15434 \
 	bash ../provision/scripts/db-bootstrap.sh
+
+## Run by a person: it connects to the database. After the first configure-server, before
+## configure-rules (docs/tanuhsamvit.md).
+tanuhsamvit-upload-user: tanuhsamvit-vars
+	AVNI_ENVIRONMENT=tanuhsamvit AVNI_TOFU_DIR=$(abspath $(TSV_TF_DIR)) AVNI_SSM_PREFIX=/avni/tanuhsamvit \
+	AVNI_DB_LOCAL_PORT=15434 bash ../provision/scripts/upload-user.sh
 
 tanuhsamvit-configure-server: tanuhsamvit-vars
 	$(call tsv-need,TSV_SERVER_BUILD TSV_WEBAPP_BUILD)
