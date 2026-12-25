@@ -70,3 +70,4 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 | 25 Dec 2026 | Start small (VAPT-sized hosts) and scale up before go-live. | Joy |
 | 25 Dec 2026 | Same builds as production for the first install. | Joy |
 | 25 Dec 2026 | DQS and the other Tanuh-specific services in `tanuh-staging` and `tanuh-prod` (the SAMVIT dashboard, Samiksha) stay in those accounts. They do not move to the SaaS account. Superset and the physician webapp are question 1. | Joy |
+| 25 Dec 2026 | Costs in `tanuh-dedicated-saas` do not flow into Tanuh's monthly pass-through bill. Its resources are tagged `Client=tanuh-dedicated-saas`, never `Client=tanuh`: the bill's variable part reads organisation-wide Cost Explorer data for `Client=tanuh`. | Joy |
