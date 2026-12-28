@@ -6,9 +6,9 @@
 #   - its own database, Cognito pool, bucket and hostnames
 #   - sized to check connectivity: one t4g.small app host shared with the rules server, one
 #     t4g.small for ETL and integration together (as production's int-prod), a t3.medium for
-#     Superset and the physician webapp
-#   - no Metabase; Tanuh's Superset is the only reporting system. Superset and the physician
-#     webapp share the reporting host, as on production
+#     Superset
+#   - no Metabase; Tanuh's Superset is the only reporting system, on its own host. The physician
+#     webapp runs on the app host
 #   - outbound integrations (MSG91, Glific, Exotel, AMRIT, Bahmni) are off until Tanuh needs one
 #   - no Bugsnag and no New Relic yet (docs/tanuhsamvit.md lists what monitoring there is)
 #
@@ -199,9 +199,9 @@ tanuh_superset_admin_email: "avni@samanvayfoundation.org"
 superset_memory_limit: "3g"
 docker_apt_release: "{{ ansible_distribution_release }}"
 
-# --- Reporting host: Tanuh's physician webapp (tanuh-webapp) ------------------------
-# Production's release, built on the host, at tanuh.tanuhsamvit.avniproject.org. It talks to
-# this installation's Avni: nginx proxies the app's /api, /idp-details and the rest here.
+# --- App host: Tanuh's physician webapp (tanuh-webapp) ------------------------------
+# Production's release, built on the host, at tanuh.tanuhsamvit.avniproject.org. It talks only
+# to this installation's Avni: nginx passes the app's /api, /idp-details and the rest here.
 tanuh_webapp_git_ref: v1.12.3
 tanuh_webapp_avni_proxy_target: https://tanuhsamvit.avniproject.org
 tanuh_webapp_server_name: tanuh.tanuhsamvit.avniproject.org

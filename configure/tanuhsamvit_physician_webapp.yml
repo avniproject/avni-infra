@@ -1,0 +1,20 @@
+---
+# Tanuh's physician webapp (tanuh-webapp) on tanuhsamvit's app host, beside avni-server, at
+# https://tanuh.tanuhsamvit.avniproject.org (module app_hostnames). As production's
+# prod_tanuh_webapp_servers.yml: built on the host from the tanuh-webapp repository at production's
+# release, served by nginx on 8080, which passes the app's API calls to this installation's Avni.
+#   make tanuhsamvit-configure-webapp
+#
+# A playbook of its own, not a play in tanuhsamvit_avni_servers.yml: that run's extra-vars
+# (application_user and the JDK) are avni-server's. The role opens 8080 in ufw itself.
+- name: tanuh-webapp (tanuhsamvit)
+  hosts: avniservers
+  become: yes
+  become_user: root
+  tags: [tanuh_webapp]
+  vars_files:
+    - group_vars/tanuhsamvit_vars.yml
+  vars:
+    update_apt_cache: yes
+  roles:
+    - tanuh_webapp

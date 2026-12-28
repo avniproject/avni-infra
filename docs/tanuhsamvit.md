@@ -8,7 +8,7 @@ Tanuh's dedicated Avni, at `https://tanuhsamvit.avniproject.org`, in AWS account
 | avni-etl | ETL host, t4g.small, which also runs integration, as production's int-prod does | `tanuhsamvit.avniproject.org/etl` |
 | avni-integration-service and its admin app | ETL host | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
 | Tanuh's Superset | Reporting host, t3.medium | `superset.tanuhsamvit.avniproject.org` |
-| Tanuh's physician webapp (tanuh-webapp) | Reporting host, built there from the `tanuh-webapp` repository at production's release | `tanuh.tanuhsamvit.avniproject.org`, talking to this installation's Avni |
+| Tanuh's physician webapp (tanuh-webapp) | App host, beside avni-server; built there from the `tanuh-webapp` repository at production's release, served by nginx on 8080 | `tanuh.tanuhsamvit.avniproject.org`, talking only to this installation's Avni |
 | Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.micro, 20 GB, single-AZ | Private |
 
 Sizes are the smallest that run, to bring everything online and check connectivity (28 Dec 2026). Size up before Tanuh's users depend on it: the database first (Performance Insights returns from db.t4g.medium), then the hosts and the Java heaps in `configure/group_vars/tanuhsamvit_vars.yml`.
@@ -58,8 +58,9 @@ In order. Steps marked *person* connect to the database or change the management
 10. `make tanuhsamvit-configure-rules`
 11. `make tanuhsamvit-configure-etl`
 12. `make tanuhsamvit-configure-integration`
-13. `make tanuhsamvit-configure-reporting`: Superset, then the physician webapp. Superset's first start upgrades its metadata database; give it a few minutes. One at a time: `EXTRA_ARGS='--tags tanuh_superset'` or `--tags tanuh_webapp`.
-14. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
+13. `make tanuhsamvit-configure-reporting`: Superset. Its first start upgrades its metadata database; give it a few minutes.
+14. `make tanuhsamvit-configure-webapp`: the physician webapp on the app host. It is built there with npm beside the running avni-server; on the connectivity sizes (t4g.small) watch for the build running out of memory.
+15. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
     ```
     aws cognito-idp admin-create-user --user-pool-id <pool> --username admin \
       --user-attributes Name=custom:userUUID,Value=<uuid> Name=email,Value=<address> Name=email_verified,Value=true \
@@ -67,7 +68,7 @@ In order. Steps marked *person* connect to the database or change the management
     aws cognito-idp admin-set-user-password --user-pool-id <pool> --username admin --password '<password>' --permanent
     ```
     `<pool>` is `tofu output -raw cognito_user_pool_id`. Keep the password in SSM as `/avni/tanuhsamvit/admin-password`.
-15. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), open the physician webapp at `https://tanuh.tanuhsamvit.avniproject.org`, and check that every alarm is OK in CloudWatch.
+16. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), open the physician webapp at `https://tanuh.tanuhsamvit.avniproject.org`, and check that every alarm is OK in CloudWatch.
 
 ## Deploying a new release
 

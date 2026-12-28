@@ -22,6 +22,7 @@ locals {
     { app = { tg = aws_lb_target_group.app.arn_suffix, lb = aws_lb.this.arn_suffix } },
     local.etl_route ? { etl = { tg = aws_lb_target_group.etl[0].arn_suffix, lb = aws_lb.this.arn_suffix } } : {},
     var.enable_integration ? { integration = { tg = aws_lb_target_group.integration[0].arn_suffix, lb = aws_lb.this.arn_suffix } } : {},
+    { for k, tg in aws_lb_target_group.app_route : "app-${k}" => { tg = tg.arn_suffix, lb = aws_lb.this.arn_suffix } },
     { for k, tg in aws_lb_target_group.reporting : k => {
       tg = tg.arn_suffix
       lb = local.reporting_alb ? aws_lb.reporting[0].arn_suffix : aws_lb.this.arn_suffix

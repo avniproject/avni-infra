@@ -65,12 +65,14 @@ resource "aws_route53_record" "app" {
 # replaced in place.
 # ---------------------------------------------------------------------------
 
-# Names besides the zone apex: one per reporting hostname, then the integration host's. With neither,
+# Names besides the zone apex: one per reporting hostname, then the integration host's, then one per
+# app hostname (app-hostnames.tf). With none,
 # the list is empty and the certificate has no alternative names, as before.
 locals {
   cert_sans = concat(
     [for k in sort(keys(var.reporting_hostnames)) : "${k}.${var.zone_name}"],
     var.enable_integration ? ["integration.${var.zone_name}"] : [],
+    [for k in sort(keys(var.app_hostnames)) : "${k}.${var.zone_name}"],
   )
 }
 

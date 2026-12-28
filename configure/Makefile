@@ -774,6 +774,7 @@ vapt-configure-reporting: vapt-vars
 #   make tanuhsamvit-configure-etl
 #   make tanuhsamvit-configure-integration
 #   make tanuhsamvit-configure-reporting
+#   make tanuhsamvit-configure-webapp       the physician webapp, on the app host
 # =============================================================================
 -include tanuhsamvit.mk
 
@@ -885,6 +886,13 @@ tanuhsamvit-configure-integration: tanuhsamvit-vars
 	$(TSV_ANSIBLE_ENV) ansible-playbook tanuhsamvit_integration_servers.yml -i $(TSV_INV) \
 	  --extra-vars @$(TSV_VARS_JSON) \
 	  --extra-vars '{"install_jdk":true,"java_apt_package":"openjdk-17-jdk"}' \
+	  $(EXTRA_ARGS)
+
+## Tanuh's physician webapp on the app host. Built there from the tanuh-webapp repository at the
+## release in group_vars/tanuhsamvit_vars.yml (tanuh_webapp_git_ref), so it needs no publish step.
+tanuhsamvit-configure-webapp: tanuhsamvit-vars
+	$(TSV_ANSIBLE_ENV) ansible-playbook tanuhsamvit_physician_webapp.yml -i $(TSV_INV) \
+	  --extra-vars @$(TSV_VARS_JSON) \
 	  $(EXTRA_ARGS)
 
 tanuhsamvit-configure-reporting: tanuhsamvit-vars

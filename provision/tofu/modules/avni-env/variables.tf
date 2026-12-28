@@ -241,6 +241,16 @@ variable "etl_route_port" {
   default     = null
 }
 
+variable "app_hostnames" {
+  description = <<-EOT
+    Sub-hostnames of zone_name served from the app host by something other than avni-server, each
+    with the port it listens on, e.g. { tanuh = 8080 } gives tanuh.<zone_name> (app-hostnames.tf).
+    Each gets a DNS record, a name on the certificate, a target group and a host-header rule.
+  EOT
+  type        = map(number)
+  default     = {}
+}
+
 variable "reporting_hostnames" {
   description = <<-EOT
     Sub-hostnames of zone_name served by the reporting host, each with the port it listens on,

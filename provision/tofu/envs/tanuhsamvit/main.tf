@@ -11,7 +11,7 @@
 #   avni-etl                                  ETL host            /etl on the same name
 #   avni-integration-service                  ETL host, as prod   https://integration.tanuhsamvit.avniproject.org
 #   Tanuh's Superset                          reporting host      https://superset.tanuhsamvit.avniproject.org
-#   Tanuh's physician webapp (tanuh-webapp)   reporting host      https://tanuh.tanuhsamvit.avniproject.org
+#   Tanuh's physician webapp (tanuh-webapp)   app host            https://tanuh.tanuhsamvit.avniproject.org
 #   Postgres 16                               RDS
 #
 # Made once, before the first apply, and kept when the environment is destroyed:
@@ -49,12 +49,12 @@ module "avni_env" {
   # Smallest that runs, to bring everything online and check connectivity (decided 28 Dec 2026);
   # sized up before real use. 25 Dec plan in brackets.
   #   avni-server  t4g.small  (2 vCPU, 2 GiB) [t4g.medium] -- the JVM, the served webapp and the
-  #                rules server (Node, under pm2) on one host, as production runs them
+  #                rules server (Node, under pm2) on one host, as production runs them, and the
+  #                physician webapp (nginx; built on the host with npm, which needs memory)
   #   avni-etl     t4g.small  (2 vCPU, 2 GiB) [t4g.small] -- ETL and the integration service with
   #                nginx for its admin app, as production's int-prod host runs both (28 Dec 2026).
   #                Two JVMs at 512 MB heap each. Separately they were two t4g.micro
-  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- Superset and the physician webapp, as production's
-  #                t3.medium runs them. Unchanged: Superset's first `db upgrade` was killed at
+  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- Superset. Unchanged: Superset's first `db upgrade` was killed at
   #                2 GB in VAPT, so a 2 GiB t3.small is too small. x86: the Superset image is
   #                published for linux/amd64 only
   #   database     db.t4g.micro (2 vCPU, 1 GiB) [db.t4g.medium], 20 GB [50]. Performance Insights
@@ -62,6 +62,11 @@ module "avni_env" {
   #                enough for idle services. Storage only grows, so it starts at gp3's minimum
   app_instance_class = "t4g.small"
   app_instance_count = 1
+  # Tanuh's physician webapp beside avni-server (decided 28 Dec 2026): nginx on 8080 serving the
+  # built app and passing its API calls to this installation's Avni, at tanuh.<zone_name>.
+  app_hostnames = {
+    tanuh = 8080
+  }
 
   enable_etl         = true
   etl_instance_class = "t4g.small"
@@ -77,12 +82,10 @@ module "avni_env" {
   enable_reporting_host    = true
   reporting_architecture   = "amd64"
   reporting_instance_class = "t3.medium"
-  # Superset and the physician webapp both move to this account (decided 28 Dec 2026). The webapp
-  # shares this host for now, copying production's tanuh-physician-app-superset, which shares only
-  # because of shared hosting; where it runs is open (docs/tanuh-open-questions.md, question 1).
+  # Tanuh's Superset alone. Production's Superset shares a host with the physician webapp only
+  # because of shared hosting; here the webapp is on the app host (app_hostnames).
   reporting_hostnames = {
     superset = 8088 # Tanuh's Superset image in Docker
-    tanuh    = 8080 # the physician webapp: nginx serving the built app, proxying to Avni
   }
   # Tanuh's Superset image is in the management account's ECR.
   ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]

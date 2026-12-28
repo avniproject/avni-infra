@@ -8,6 +8,11 @@ output "integration_url" {
   value       = module.avni_env.integration_url
 }
 
+output "app_hostname_urls" {
+  description = "Tanuh's physician webapp, by name."
+  value       = module.avni_env.app_hostname_urls
+}
+
 output "reporting_urls" {
   description = "Tanuh's Superset, by name."
   value       = module.avni_env.reporting_urls
