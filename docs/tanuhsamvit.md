@@ -4,14 +4,14 @@ Tanuh's dedicated Avni, at `https://tanuhsamvit.avniproject.org`, in AWS account
 
 | Piece | Where | Address |
 |---|---|---|
-| avni-server, avni-webapp, rules-server | App host, t4g.small | `tanuhsamvit.avniproject.org` (rules-server is local to the host, port 3000) |
+| avni-server, avni-webapp, rules-server | App host, t4g.medium | `tanuhsamvit.avniproject.org` (rules-server is local to the host, port 3000) |
 | avni-etl | ETL host, t4g.small, which also runs integration, as production's int-prod does | `tanuhsamvit.avniproject.org/etl` |
-| avni-integration-service and its admin app | ETL host | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
+| avni-integration-service | ETL host | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`. Its admin app is not installed yet; see [The integration admin app](#the-integration-admin-app) |
 | Tanuh's Superset | Reporting host, t3.medium | `superset.tanuhsamvit.avniproject.org` |
 | Tanuh's physician webapp (tanuh-webapp) | App host, beside avni-server; built there from the `tanuh-webapp` repository at production's release, served by nginx on 8080 | `clinician.tanuhsamvit.avniproject.org`, talking only to this installation's Avni |
 | Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.micro, 20 GB, single-AZ | Private |
 
-Sizes are the smallest that run, to bring everything online and check connectivity (28 Dec 2026). Size up before Tanuh's users depend on it: the database first (Performance Insights returns from db.t4g.medium), then the hosts and the Java heaps in `configure/group_vars/tanuhsamvit_vars.yml`.
+Sizes are the smallest that run, to bring everything online and check connectivity (28 Dec 2026), except the app host: it started as a t4g.small (2 GiB) and was grown to a t4g.medium the same day, after the physician webapp's npm build ran it out of memory and the kernel killed avni-server. Size up before Tanuh's users depend on it: the database first (Performance Insights returns from db.t4g.medium), then the other hosts and the Java heaps in `configure/group_vars/tanuhsamvit_vars.yml`.
 
 Infrastructure: `provision/tofu/envs/tanuhsamvit` (OpenTofu, module `avni-env`). Configuration: `configure/tanuhsamvit_*.yml` and `configure/group_vars/tanuhsamvit_vars.yml`, run through the `tanuhsamvit-*` targets in `configure/Makefile`. Every host is private; SSH goes through the EC2 Instance Connect Endpoint (`configure/scripts/eice-ssh-proxy.sh`).
 
@@ -38,20 +38,31 @@ All in the account, none in the repo:
 
 `make tanuhsamvit-vars` gathers them into `/tmp/avni-tanuhsamvit-deployables/extra-vars.json`, readable only by you. Delete it when done.
 
-## Before the first apply
+## Builds
 
-1. **Production's builds.** Find the commit and CircleCI artefact URL of production's current build of avni-server, avni-webapp, avni-etl, rules-server, avni-integration-service and the integration admin app, from the last successful production deploy of each on CircleCI. Put them in `configure/tanuhsamvit.mk` (ignored by git); the Makefile's tanuhsamvit section shows the variable names.
-2. **Approval.** The apply creates about 151 resources in 458149162631. The Superset step changes production's ECR repository policy in the management account. Both need a go-ahead.
+The builds are pinned in `configure/tanuhsamvit.mk` (ignored by git; the Makefile's tanuhsamvit section shows the variable names): a commit and the CircleCI artefact URL of each service's build job. On 28 Dec 2026 they were release 18.4, the builds production ran:
+
+| Service | Commit | Build job | Production deploy |
+|---|---|---|---|
+| avni-server 18.4 | `1632562df` | 28661 | 23 Dec 2026 |
+| avni-webapp 18.4 | `926294bc0` | 24225 | 17 Dec 2026 |
+| avni-etl 18.4 | `ec2135e64` | 4786 | 23 Dec 2026 |
+| rules-server 18.4 | `759debfce` | 2652 | 23 Dec 2026 |
+| integration-service | `354dd330b` | 2925 | 7 Dec 2026 |
+
+To find a build: the latest pipeline on the release branch whose production deploy job succeeded, then the artefacts of its build job. integration-service has no release branches: take the `main` build production last deployed, which is often not the latest. The integration admin app is optional (`TSV_INT_WEBAPP_*`); see [The integration admin app](#the-integration-admin-app).
+
+A rebuild from scratch is the [First build](#first-build) below, with a go-ahead for the apply and for each management-account change.
 
 ## First build
 
 In order. Steps marked *person* connect to the database or change the management account, and are run by a person, not by an agent.
 
 1. Apply: `cd provision/tofu/envs/tanuhsamvit && tofu plan -out=first.tfplan && tofu apply first.tfplan`.
-2. Confirm the alerts subscription: AWS emails avni-infra@samanvayfoundation.org a confirmation link. Nothing is delivered until it is clicked. Until the hosts are configured, the load balancer alarms will fire; that is expected.
-3. *Person.* Let the reporting host pull Superset's image: add a statement to the management account's ECR repository `avniproject/tanuh-superset` that allows `arn:aws:iam::458149162631:role/avni-tanuhsamvit-instance` (check the name with `tofu state show 'module.avni_env.aws_iam_role.instance'`) `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` and `ecr:BatchCheckLayerAvailability`, as the `VaptPull` statement does for VAPT.
+2. Confirm the alerts subscription: AWS emails avni-infra@samanvayfoundation.org a confirmation link. Nothing is delivered until it is clicked. avni-infra@ is a Google Group that holds mail from outside senders for approval; no-reply@sns.amazonaws.com is now allowed (28 Dec 2026), so the confirmation and the alarms arrive directly. Until the hosts are configured, the load balancer alarms will fire; that is expected.
+3. *Person.* Let the reporting host pull Superset's image: add a statement to the management account's ECR repository `avniproject/tanuh-superset` that allows `arn:aws:iam::458149162631:role/avni-tanuhsamvit-instance` (check the name with `tofu state show 'module.avni_env.aws_iam_role.instance'`) `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` and `ecr:BatchCheckLayerAvailability`, as the `VaptPull` statement does for VAPT. Done 28 Dec 2026 as statement `TanuhsamvitPull`.
 4. From `configure/`: `make tanuhsamvit-hosts`, then `make tanuhsamvit-ping`. All four hosts should answer.
-5. `make tanuhsamvit-publish`: copies the six builds into `s3://avni-tanuhsamvit-458149162631/deployables/`.
+5. `make tanuhsamvit-publish`: copies the five builds into `s3://avni-tanuhsamvit-458149162631/deployables/`, and the integration admin app's when `TSV_INT_WEBAPP_*` is set.
 6. *Person.* `make tanuhsamvit-db-bootstrap`: extensions, avni-server's roles, and the `avni_int` and `superset` databases.
 7. `make tanuhsamvit-configure-server`: avni-server's first start runs Flyway, which builds the schema. Wait until `https://tanuhsamvit.avniproject.org` answers.
 8. *Person.* `make tanuhsamvit-db-bootstrap` again: the grants on the tables Flyway made.
@@ -60,7 +71,7 @@ In order. Steps marked *person* connect to the database or change the management
 11. `make tanuhsamvit-configure-etl`
 12. `make tanuhsamvit-configure-integration`
 13. `make tanuhsamvit-configure-reporting`: Superset. Its first start upgrades its metadata database; give it a few minutes. On an empty metadata database the first run can fail at `superset db upgrade` with exit 137: two workers race to create the same tables, the container restarts and takes the upgrade with it. Run the target again (28 Dec 2026). If Docker itself fails to start on a new host (`docker.socket` failed, "no sockets found via socket activation"), run `sudo systemctl reset-failed docker.socket docker.service && sudo systemctl start docker.socket docker.service` on the host, then run the target again.
-14. `make tanuhsamvit-configure-webapp`: the physician webapp on the app host. It is built there with npm beside the running avni-server; on the connectivity sizes (t4g.small) watch for the build running out of memory.
+14. `make tanuhsamvit-configure-webapp`: the physician webapp on the app host. Every run builds it there with npm, beside the running avni-server, and the build takes about 1.5 GiB. On 28 Dec 2026 a run on the t4g.small (2 GiB) ran the host out of memory and the kernel killed avni-server (systemd restarted it within two minutes); the app host is a t4g.medium since. Do not shrink the host or grow avni-server's heap without allowing for the build.
 15. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Its UUID is fixed by `V0_3__CreateOpenCHSUser.sql`: `5fed2907-df3a-4867-aef5-c87f4c78a31a`. Create the Cognito user with that as `custom:userUUID`. Done 28 Dec 2026: email avni-infra@samanvayfoundation.org, password in SSM `/avni/tanuhsamvit/admin-password`.
     ```
     aws cognito-idp admin-create-user --user-pool-id <pool> --username admin \
@@ -69,7 +80,7 @@ In order. Steps marked *person* connect to the database or change the management
     aws cognito-idp admin-set-user-password --user-pool-id <pool> --username admin --password '<password>' --permanent
     ```
     `<pool>` is `tofu output -raw cognito_user_pool_id`. Keep the password in SSM as `/avni/tanuhsamvit/admin-password`.
-16. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), open the physician webapp at `https://clinician.tanuhsamvit.avniproject.org`, and check that every alarm is OK in CloudWatch.
+16. Check: sign in to the webapp as `admin`, create a test organisation (Tanuh's own organisations arrive with the move in open question 5), open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), open the physician webapp at `https://clinician.tanuhsamvit.avniproject.org`, and check that every alarm is OK in CloudWatch.
 
 ## Deploying a new release
 
@@ -98,6 +109,16 @@ Then open `http://localhost:6013`. `tofu output instance_ids` gives the instance
 
 Every integration's schedule is off. Turning one on means its credentials in SSM, its variables in `group_vars/tanuhsamvit_vars.yml` (copied from production's) and a cron that is not `-`.
 
+## SMS
+
+Cognito sends the invitation (username and temporary password) and verification-code SMS through SNS in ap-south-1, with the IAM role `avni-tanuhsamvit-cognito-sms`.
+
+- The account started in the SMS sandbox with a USD 1 monthly limit: Cognito reports `SmsConfigurationFailure: SNSSandbox` and texts reach only numbers verified in the sandbox. AWS support case 179845554300879 (28 Dec 2026; joya@samanvayfoundation.org on CC) asks for production access, a USD 100 limit and Sender ID AVNISF, as production's case 13015876531 (June 2023) did for the management account.
+- India requires DLT registration. The texts are production's approved templates, under Samanvay's DLT entity 1101703670000040651 and Sender ID AVNISF. Cognito cannot pass a DLT entity or template ID, so the text must match a registered template word for word, trailing space included.
+- Templates under the brand name TANUH SAMVIT are waiting on DLT approval (Vilpower). The switch is ready, commented in `provision/tofu/envs/tanuhsamvit/main.tf` (`cognito_invite_sms`, `cognito_verification_sms`); once approved, it needs a support case of its own, then an apply.
+
+Check: `aws sns get-sms-sandbox-account-status --region ap-south-1`, and `SmsConfigurationFailure` on the user pool (`aws cognito-idp describe-user-pool`).
+
 ## Backups and restore
 
 | What | How it is kept | How to restore |
@@ -111,7 +132,7 @@ Try a database restore once, before Tanuh's users depend on this environment.
 
 ## Monitoring
 
-Alarms email avni-infra@samanvayfoundation.org through SNS topic `avni-tanuhsamvit-alerts`:
+Alarms email avni-infra@samanvayfoundation.org (a Google Group; no-reply@sns.amazonaws.com is allowed past its approval queue) through SNS topic `avni-tanuhsamvit-alerts`:
 
 - a load balancer target unhealthy for 5 minutes: app, ETL, integration, Superset, the physician webapp
 - avni-server returning more than 20 5xx responses in each of two 5-minute periods
