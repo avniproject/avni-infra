@@ -38,7 +38,7 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_integration" {
   from_port                    = var.integration_port
   to_port                      = var.integration_port
   ip_protocol                  = "tcp"
-  description                  = "ALB to the integration host's nginx"
+  description                  = "ALB to nginx on the integration host"
 }
 
 resource "aws_vpc_security_group_ingress_rule" "integration_from_alb" {

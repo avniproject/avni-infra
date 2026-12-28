@@ -92,7 +92,8 @@ provider "aws" {
       Client      = "tanuh-dedicated-saas"
       Environment = "tanuhsamvit"
       ManagedBy   = "opentofu"
-      Purpose     = "Dedicated Avni installation for Tanuh (tanuhsamvit.avniproject.org)"
+      # Tag values allow only letters, digits, spaces and _ . : / = + - @ (no brackets).
+      Purpose     = "Dedicated Avni installation for Tanuh - tanuhsamvit.avniproject.org"
     }
   }
 }
