@@ -9,7 +9,7 @@
 # Services and hosts:
 #   avni-server + avni-webapp, rules-server   app host            https://tanuhsamvit.avniproject.org
 #   avni-etl                                  ETL host            /etl on the same name
-#   avni-integration-service                  integration host    https://integration.tanuhsamvit.avniproject.org
+#   avni-integration-service                  ETL host, as prod   https://integration.tanuhsamvit.avniproject.org
 #   Tanuh's Superset                          reporting host      https://superset.tanuhsamvit.avniproject.org
 #   Tanuh's physician webapp (tanuh-webapp)   reporting host      https://tanuh.tanuhsamvit.avniproject.org
 #   Postgres 16                               RDS
@@ -50,9 +50,9 @@ module "avni_env" {
   # sized up before real use. 25 Dec plan in brackets.
   #   avni-server  t4g.small  (2 vCPU, 2 GiB) [t4g.medium] -- the JVM, the served webapp and the
   #                rules server (Node, under pm2) on one host, as production runs them
-  #   avni-etl     t4g.micro  (2 vCPU, 1 GiB) [t4g.small]
-  #   integration  t4g.micro  (2 vCPU, 1 GiB) [t4g.small] -- the Java service and nginx for its
-  #                admin app
+  #   avni-etl     t4g.small  (2 vCPU, 2 GiB) [t4g.small] -- ETL and the integration service with
+  #                nginx for its admin app, as production's int-prod host runs both (28 Dec 2026).
+  #                Two JVMs at 512 MB heap each. Separately they were two t4g.micro
   #   reporting    t3.medium  (2 vCPU, 4 GiB) -- Superset and the physician webapp, as production's
   #                t3.medium runs them. Unchanged: Superset's first `db upgrade` was killed at
   #                2 GB in VAPT, so a 2 GiB t3.small is too small. x86: the Superset image is
@@ -64,12 +64,12 @@ module "avni_env" {
   app_instance_count = 1
 
   enable_etl         = true
-  etl_instance_class = "t4g.micro"
+  etl_instance_class = "t4g.small"
   # avni-webapp reaches ETL at /etl on its own origin; nginx on the ETL host strips the prefix.
   etl_route_port = 8080
 
-  enable_integration         = true
-  integration_instance_class = "t4g.micro"
+  enable_integration      = true
+  integration_on_etl_host = true
   # nginx keeps the admin app to the host itself, as production's int_admin_public: false; the
   # load balancer checks a page nginx serves on its own (tanuhsamvit_integration_servers.yml).
   integration_health_path = "/lb-health"

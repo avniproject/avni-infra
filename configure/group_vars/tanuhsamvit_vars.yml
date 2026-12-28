@@ -4,8 +4,9 @@
 #
 # Modelled on vapt_vars.yml, which follows prod_vars.yml. Differences from production:
 #   - its own database, Cognito pool, bucket and hostnames
-#   - sized to check connectivity: one t4g.small app host shared with the rules server, t4g.micro
-#     ETL and integration hosts, a t3.medium for Superset
+#   - sized to check connectivity: one t4g.small app host shared with the rules server, one
+#     t4g.small for ETL and integration together (as production's int-prod), a t3.medium for
+#     Superset and the physician webapp
 #   - no Metabase; Tanuh's Superset is the only reporting system. Superset and the physician
 #     webapp share the reporting host, as on production
 #   - outbound integrations (MSG91, Glific, Exotel, AMRIT, Bahmni) are off until Tanuh needs one
@@ -44,8 +45,9 @@ avni_server_opts: >-
   -XX:ErrorFile={{ avni_server_access_log_dir }}/jvm.log
   -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
 
-# Production's flags with a heap that fits a t4g.micro (1 GiB) beside nginx -- connectivity-check
-# sizing (28 Dec 2026); -Xms768m -Xmx1024m on a t4g.small. Production runs -Xms1228m -Xmx1228m.
+# Production's flags with a heap that leaves room on the shared t4g.small (2 GiB) for the
+# integration service and nginx -- connectivity-check sizing (28 Dec 2026). Production runs
+# -Xms1228m -Xmx1228m.
 etl_server_opts: >-
   -Xms256m -Xmx512m
   -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=128m
@@ -158,8 +160,8 @@ scheduled_job_repeat_interval: "360"
 int_appserver_app_url: "integration.tanuhsamvit.avniproject.org"
 int_appserver_db_url: "jdbc:postgresql://{{ tsv_db_host }}:5432/avni_int"
 int_appserver_db_password: "{{ tsv_integration_db_password }}"
-# Production's flags with a heap that fits a t4g.micro (1 GiB) beside nginx -- connectivity-check
-# sizing (28 Dec 2026); -Xms512m -Xmx1024m on a t4g.small.
+# Production's flags with a heap that leaves room on the shared t4g.small (2 GiB) for ETL and
+# nginx -- connectivity-check sizing (28 Dec 2026).
 int_server_opts: " --enable-preview -Xms256m -Xmx512m"
 avni_api_url: "https://tanuhsamvit.avniproject.org"
 healthcheck_ping_key: ""

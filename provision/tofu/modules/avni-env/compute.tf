@@ -79,7 +79,10 @@ locals {
         instance_type = var.etl_instance_class
         root_volume   = 40
         sg            = aws_security_group.etl.id
-        public        = false
+        # With integration_on_etl_host, the integration service shares this host, as on
+        # production's int-prod host: its security group (integration.tf) is added here.
+        extra_sgs = var.enable_integration && var.integration_on_etl_host ? [aws_security_group.integration[0].id] : []
+        public    = false
         # Co-tenant contention is the thing F5.4 exists to measure, and it is
         # measured by comparing this host's CPU against the app server's during
         # the same run. Same granularity or the comparison is not one.
@@ -120,7 +123,7 @@ locals {
         arch        = var.reporting_architecture
       }
     } : {},
-    var.enable_integration ? {
+    var.enable_integration && !var.integration_on_etl_host ? {
       "integration" = {
         role          = "avni-integration"
         instance_type = var.integration_instance_class
@@ -153,7 +156,7 @@ resource "aws_instance" "host" {
   instance_type = each.value.instance_type
 
   subnet_id              = each.value.public ? aws_subnet.public[0].id : aws_subnet.private[0].id
-  vpc_security_group_ids = [each.value.sg]
+  vpc_security_group_ids = concat([each.value.sg], lookup(each.value, "extra_sgs", []))
   iam_instance_profile   = aws_iam_instance_profile.instance.name
   key_name               = local.key_name
 

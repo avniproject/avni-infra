@@ -1,12 +1,13 @@
 ---
-# avni-integration-service and its admin app on tanuhsamvit's integration host, as production
-# (prod_integration_servers.yml) less Let's Encrypt.
+# avni-integration-service and its admin app on tanuhsamvit's ETL host, which runs both as
+# production's int-prod does (prod_integration_servers.yml), less Let's Encrypt.
 #   make tanuhsamvit-configure-integration
 #
 # Production's nginx roles (nginx, certbot, nginx_appserver) are left out: certbot would ask
 # Let's Encrypt for a certificate the load balancer already holds, and nginx_appserver carries
-# production's /etl and /media-viewer locations, which belong to other hosts here. nginx is set
-# up below instead, on the port the load balancer forwards to (module integration_port, 80).
+# production's /etl and /media-viewer locations. nginx is set up below instead, on the port the
+# load balancer forwards to (module integration_port, 80). The ETL play's /etl proxy is a
+# separate server on 8080 of the same nginx, so the two plays do not touch each other's file.
 #
 # The admin app answers only from the host itself, as production's int_admin_public: false. An
 # admin reaches it with an SSH tunnel to port 6013 (docs/tanuhsamvit.md). The load balancer
@@ -18,7 +19,8 @@
   remote_user: "{{ int_appserver_user }}"
   vars:
     update_apt_cache: yes
-    # 22 through the Instance Connect Endpoint, 80 from the load balancer.
+    # 22 through the Instance Connect Endpoint, 80 from the load balancer. The security role only
+    # adds rules, so the ETL play's 8080 stays open.
     ufw_allowed_ports: ["22", "80"]
   vars_files:
     - group_vars/basic_vars.yml

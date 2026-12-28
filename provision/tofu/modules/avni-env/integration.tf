@@ -1,10 +1,14 @@
 # ---------------------------------------------------------------------------
 # Integration host (avni-integration-service)
 #
-# A dedicated installation runs the integration service as production does: on a host of its own,
-# with nginx in front serving the integration admin app and proxying to the Java service (6013 in
-# group_vars). Ansible configures all of that; this file provides the host, its network rules and
-# one public name, integration.<zone_name>, on the main load balancer.
+# A dedicated installation runs the integration service with nginx in front, serving the
+# integration admin app and proxying to the Java service (6013 in group_vars). Ansible configures
+# all of that; this file provides the network rules and one public name, integration.<zone_name>,
+# on the main load balancer.
+#
+# The service runs on a host of its own, or, with integration_on_etl_host, on the ETL host, as
+# production runs both on int-prod. Sharing, the ETL host carries this file's security group as a
+# second one, and the target group points at it.
 #
 # The load balancer forwards to nginx on integration_port (80 by default): TLS ends at the load
 # balancer, as it does for avni-server, so the host needs no certificate of its own and certbot is
@@ -15,12 +19,14 @@
 locals {
   integration_sg       = var.enable_integration ? { integration = aws_security_group.integration[0].id } : {}
   integration_hostname = "integration.${var.zone_name}"
+  # The key in compute.tf's hosts map of the host that runs the service.
+  integration_host = var.integration_on_etl_host ? "avni-etl" : "integration"
 }
 
 resource "aws_security_group" "integration" {
   count       = var.enable_integration ? 1 : 0
   name        = "${local.name}-integration"
-  description = "Integration host (avni-integration-service). Reached only from the ALB and the Instance Connect Endpoint."
+  description = "Integration service host (avni-integration-service). Reached only from the ALB and the Instance Connect Endpoint."
   vpc_id      = aws_vpc.this.id
   tags        = { Name = "${local.name}-integration" }
 }
@@ -68,7 +74,7 @@ resource "aws_lb_target_group" "integration" {
 resource "aws_lb_target_group_attachment" "integration" {
   count            = var.enable_integration ? 1 : 0
   target_group_arn = aws_lb_target_group.integration[0].arn
-  target_id        = aws_instance.host["integration"].id
+  target_id        = aws_instance.host[local.integration_host].id
   port             = var.integration_port
 }
 

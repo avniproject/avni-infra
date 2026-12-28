@@ -613,6 +613,17 @@ variable "enable_integration" {
   default     = false
 }
 
+variable "integration_on_etl_host" {
+  description = "Run the integration service on the ETL host rather than a host of its own, as production runs both on int-prod. integration_instance_class is then unused; size etl_instance_class for both."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.integration_on_etl_host || var.enable_etl
+    error_message = "integration_on_etl_host needs enable_etl: there is no ETL host to share."
+  }
+}
+
 variable "integration_instance_class" {
   description = "Instance type for the integration host. Graviton: the service is plain Java."
   type        = string

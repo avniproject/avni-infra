@@ -5,8 +5,8 @@ Tanuh's dedicated Avni, at `https://tanuhsamvit.avniproject.org`, in AWS account
 | Piece | Where | Address |
 |---|---|---|
 | avni-server, avni-webapp, rules-server | App host, t4g.small | `tanuhsamvit.avniproject.org` (rules-server is local to the host, port 3000) |
-| avni-etl | ETL host, t4g.micro | `tanuhsamvit.avniproject.org/etl` |
-| avni-integration-service and its admin app | Integration host, t4g.micro | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
+| avni-etl | ETL host, t4g.small, which also runs integration, as production's int-prod does | `tanuhsamvit.avniproject.org/etl` |
+| avni-integration-service and its admin app | ETL host | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
 | Tanuh's Superset | Reporting host, t3.medium | `superset.tanuhsamvit.avniproject.org` |
 | Tanuh's physician webapp (tanuh-webapp) | Reporting host, built there from the `tanuh-webapp` repository at production's release | `tanuh.tanuhsamvit.avniproject.org`, talking to this installation's Avni |
 | Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.micro, 20 GB, single-AZ | Private |
@@ -40,7 +40,7 @@ All in the account, none in the repo:
 ## Before the first apply
 
 1. **Production's builds.** Find the commit and CircleCI artefact URL of production's current build of avni-server, avni-webapp, avni-etl, rules-server, avni-integration-service and the integration admin app, from the last successful production deploy of each on CircleCI. Put them in `configure/tanuhsamvit.mk` (ignored by git); the Makefile's tanuhsamvit section shows the variable names.
-2. **Approval.** The apply creates about 153 resources in 458149162631. The Superset step changes production's ECR repository policy in the management account. Both need a go-ahead.
+2. **Approval.** The apply creates about 151 resources in 458149162631. The Superset step changes production's ECR repository policy in the management account. Both need a go-ahead.
 
 ## First build
 
@@ -83,11 +83,11 @@ avni-server is a single instance. A deploy restarts it and users see a short out
 
 ## The integration admin app
 
-The admin app answers only from the integration host itself, as production's does. To reach it, tunnel to port 6013:
+The admin app answers only from the ETL host itself, where the service runs, as production's does. To reach it, tunnel to port 6013:
 
 ```
 ssh -o ProxyCommand="configure/scripts/eice-ssh-proxy.sh %h" -i ~/.ssh/id_ed25519 \
-  -L 6013:localhost:6013 ubuntu@<integration instance id>
+  -L 6013:localhost:6013 ubuntu@<ETL host's instance id>
 ```
 
 Then open `http://localhost:6013`. `tofu output instance_ids` gives the instance ID.

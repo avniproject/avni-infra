@@ -21,6 +21,8 @@ groups:
   # avni-server, avni-webapp and the rules server, as production's app host.
   avniservers: tags.Role == 'avni-server'
   etlservers: tags.Role == 'avni-etl'
-  integrationservers: tags.Role == 'avni-integration'
+  # The integration service runs on the ETL host (module integration_on_etl_host), as on
+  # production's int-prod host; a host of its own would carry Role avni-integration.
+  integrationservers: tags.Role in ['avni-etl', 'avni-integration']
   # Tanuh's Superset only.
   reporting: tags.Role == 'reporting'

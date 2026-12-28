@@ -1,5 +1,6 @@
 ---
-# avni-etl, as production (prod_etl_servers.yml) less New Relic.
+# avni-etl, as production (prod_etl_servers.yml) less New Relic. The host also runs the
+# integration service (tanuhsamvit_integration_servers.yml), as production's int-prod does.
 #   make tanuhsamvit-configure-etl
 - name: Configure etl servers (tanuhsamvit)
   hosts: etlservers
