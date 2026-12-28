@@ -90,12 +90,67 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 - Whether the organisations move at all, or Tanuh starts fresh on the SaaS installation and shared production keeps the history.
 - If they move: when, who signs off on Tanuh's side, and who runs it.
 
+### 6. Does the dedicated installation need Tanuh's Superset?
+
+*Raised 28 Dec 2026 by Dilip (Tanuh). This reopens a decision: Superset is in the services decided on 25 Dec, and its address and image on 28 Dec (see Decided). Those stand until this is answered.*
+
+**Today:** Superset is planned on its own reporting host, a t3.medium, which is the largest host in the installation and runs nothing else. Tanuh already has a Superset on production, at `tanuh-reporting-superset.avniproject.org`. The installation has no Metabase, so without Superset it has no reporting tool.
+
+**Options:**
+
+| Option | For | Against |
+|---|---|---|
+| Keep it, from the first install | Reporting is there at go-live, on this installation's own data | A host, a database and an image to run and update, with nothing to show until there is data and dashboards |
+| Leave it out for now, and add it when it is needed | Saves the host until then; the module already has a switch for it (`enable_reporting_host`) | No reporting in the installation until it is added |
+| Leave it out for good | The least to run and pay for | Reports on this installation's data need another tool. Production's Superset is not a substitute: nothing here talks to shared production (see Decided) |
+
+**To decide:**
+- Who at Tanuh uses the production Superset today, for which dashboards, and whether they need the same on the dedicated installation.
+- Whether that need is there at go-live, or only once the existing organisations move (question 5).
+- If it is left out: what Tanuh uses for reports instead.
+
+### 7. Can avni-server run as two instances, for high availability?
+
+*Raised 28 Dec 2026 by Dilip (Tanuh).*
+
+**Today:** one app host runs avni-server, the rules server and the physician webapp. If it fails, all three are down until it is rebuilt, and each avni-server deploy is a short outage ([tanuhsamvit.md](tanuhsamvit.md)).
+
+**Short answer:** the infrastructure can, but avni-server is not yet safe to run as two copies. OpenTofu can add a second host behind the load balancer (`app_instance_count = 2`), but that setting is marked for load tests only. API sign-in is not an obstacle: avni-server keeps no HTTP session, so either copy can serve any request.
+
+**What has to change in avni-server first:**
+
+| What | With two copies |
+|---|---|
+| Cache (Ehcache, in each server's memory, up to 24 hours) | A change to a cached record, such as a user, concept or catchment, made through one copy can stay stale on the other |
+| Timed jobs (message sending, storage management) | Both copies run them, so a message could be sent twice |
+| Start-up recovery of bulk uploads | A copy that starts marks uploads updated in the last two hours and still running as failed, and runs them again, even if the other copy is still working on them |
+| In-memory locks (user ID prefixes, identifier assignments) | They hold within one copy only, so two requests at once could create overlapping identifiers |
+
+**What has to change in the infrastructure:**
+- The module puts every host in the same subnet, so in one Availability Zone. A second host has to go in another zone to survive a zone failure.
+- The database is single-AZ. Multi-AZ is planned before go-live; without it the database is still a single point of failure.
+- Deploys have to take one host at a time, and database migrations have to work with the old version still running.
+- ETL, integration and Superset stay on single hosts.
+
+**Options:**
+
+| Option | For | Against |
+|---|---|---|
+| One instance, with Multi-AZ RDS and a rehearsed rebuild | No change to avni-server | An outage while a failed host is rebuilt, and a short one at each deploy |
+| Two instances, one active and one on standby | Faster recovery than a rebuild; avoids the problems above if only one copy ever runs | A second host to pay for; the switch has to guarantee that the first copy has stopped; still an outage, though shorter |
+| Two active instances | Survives the loss of a host or, across zones, of a zone; deploys without an outage | Needs the avni-server changes above, which are product work; a second host to pay for |
+
+**To decide:**
+- How much downtime Tanuh accepts, for a failure and for a deploy. This settles whether two instances are needed.
+- If they are: active and standby, or both active; and whether before go-live or after.
+- Who makes and pays for the avni-server changes, which would benefit shared production too.
+
 ## Decided
 
 | Date | Decision | By |
 |---|---|---|
 | 25 Dec 2026 | The dedicated installation is a fresh install. Tanuh's organisations stay on shared production, and so do the SAMVIT feed and the Tanuh database link (see [tanuh-link.md](tanuh-link.md)). Whether they move later is question 5. | Joy |
-| 25 Dec 2026 | Services: avni-server with avni-webapp, rules-server, integration, ETL and Tanuh's Superset. No Metabase. The physician webapp was added on 28 Dec. | Joy |
+| 25 Dec 2026 | Services: avni-server with avni-webapp, rules-server, integration, ETL and Tanuh's Superset. No Metabase. The physician webapp was added on 28 Dec. Whether Superset is needed is question 6. | Joy |
 | 25 Dec 2026 | Start small (VAPT-sized hosts) and scale up before go-live. | Joy |
 | 25 Dec 2026 | Same builds as production for the first install. | Joy |
 | 28 Dec 2026 | Tanuh's Superset and the physician webapp move to the SaaS account. | Joy |
