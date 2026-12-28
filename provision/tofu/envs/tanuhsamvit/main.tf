@@ -11,7 +11,7 @@
 #   avni-etl                                  ETL host            /etl on the same name
 #   avni-integration-service                  ETL host, as prod   https://integration.tanuhsamvit.avniproject.org
 #   Tanuh's Superset                          reporting host      https://superset.tanuhsamvit.avniproject.org
-#   Tanuh's physician webapp (tanuh-webapp)   app host            https://tanuh.tanuhsamvit.avniproject.org
+#   Tanuh's physician webapp (tanuh-webapp)   app host            https://clinician.tanuhsamvit.avniproject.org
 #   Postgres 16                               RDS
 #
 # Made once, before the first apply, and kept when the environment is destroyed:
@@ -48,9 +48,11 @@ module "avni_env" {
 
   # Smallest that runs, to bring everything online and check connectivity (decided 28 Dec 2026);
   # sized up before real use. 25 Dec plan in brackets.
-  #   avni-server  t4g.small  (2 vCPU, 2 GiB) [t4g.medium] -- the JVM, the served webapp and the
+  #   avni-server  t4g.medium (2 vCPU, 4 GiB) -- the JVM, the served webapp and the
   #                rules server (Node, under pm2) on one host, as production runs them, and the
-  #                physician webapp (nginx; built on the host with npm, which needs memory)
+  #                physician webapp (nginx; built on the host with npm, which needs memory). Was
+  #                t4g.small until 28 Dec 2026, when the webapp's npm build ran it out of memory and
+  #                the kernel killed avni-server
   #   avni-etl     t4g.small  (2 vCPU, 2 GiB) [t4g.small] -- ETL and the integration service with
   #                nginx for its admin app, as production's int-prod host runs both (28 Dec 2026).
   #                Two JVMs at 512 MB heap each. Separately they were two t4g.micro
@@ -60,12 +62,12 @@ module "avni_env" {
   #   database     db.t4g.micro (2 vCPU, 1 GiB) [db.t4g.medium], 20 GB [50]. Performance Insights
   #                off: RDS offers it from db.t4g.medium. max_connections resolves to about 80,
   #                enough for idle services. Storage only grows, so it starts at gp3's minimum
-  app_instance_class = "t4g.small"
+  app_instance_class = "t4g.medium"
   app_instance_count = 1
   # Tanuh's physician webapp beside avni-server (decided 28 Dec 2026): nginx on 8080 serving the
-  # built app and passing its API calls to this installation's Avni, at tanuh.<zone_name>.
+  # built app and passing its API calls to this installation's Avni, at clinician.<zone_name>.
   app_hostnames = {
-    tanuh = 8080
+    clinician = 8080
   }
 
   enable_etl         = true

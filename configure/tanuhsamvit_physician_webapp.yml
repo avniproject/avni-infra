@@ -1,6 +1,6 @@
 ---
 # Tanuh's physician webapp (tanuh-webapp) on tanuhsamvit's app host, beside avni-server, at
-# https://tanuh.tanuhsamvit.avniproject.org (module app_hostnames). As production's
+# https://clinician.tanuhsamvit.avniproject.org (module app_hostnames). As production's
 # prod_tanuh_webapp_servers.yml: built on the host from the tanuh-webapp repository at production's
 # release, served by nginx on 8080, which passes the app's API calls to this installation's Avni.
 #   make tanuhsamvit-configure-webapp

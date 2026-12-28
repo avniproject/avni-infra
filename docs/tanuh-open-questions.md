@@ -155,7 +155,7 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 | 25 Dec 2026 | Same builds as production for the first install. | Joy |
 | 28 Dec 2026 | Tanuh's Superset and the physician webapp move to the SaaS account. | Joy |
 | 28 Dec 2026 | Everything in the SaaS installation talks only to other parts of the SaaS installation: the physician webapp to its Avni, Superset to data in this account. Nothing in it calls shared production. (The Superset image is still pulled from the management account's ECR when the host is configured.) | Joy |
-| 28 Dec 2026 | The physician webapp runs on the app host, beside avni-server, at `tanuh.tanuhsamvit.avniproject.org`. It shares production's host with Superset only because of shared hosting. (Was question 1.) | Joy |
+| 28 Dec 2026 | The physician webapp runs on the app host, beside avni-server, at `clinician.tanuhsamvit.avniproject.org` (named `tanuh.` until 28 Dec 2026). It shares production's host with Superset only because of shared hosting. (Was question 1.) | Joy |
 | 28 Dec 2026 | No existing DNS name moves to the new setup. `tanuh.avniproject.org` and `tanuh-reporting-superset.avniproject.org` stay where they are; the SaaS installation uses names under `tanuhsamvit.avniproject.org`. | Joy |
 | 28 Dec 2026 | Superset: the SaaS installation's Superset is at `superset.tanuhsamvit.avniproject.org`. Its dashboards, charts, users and data move as part of the tenant move (question 5). The image stays in the management account's ECR (`avniproject/tanuh-superset`), pulled across accounts. | Joy |
 | 25 Dec 2026 | DQS and the other Tanuh-specific services in `tanuh-staging` and `tanuh-prod` (the SAMVIT dashboard, Samiksha) stay in those accounts. They do not move to the SaaS account. | Joy |

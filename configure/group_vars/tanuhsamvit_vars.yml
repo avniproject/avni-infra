@@ -30,9 +30,10 @@ avni_server_db_password: "{{ tsv_db_password }}"
 
 # --- JVM ---------------------------------------------------------------------
 #
-# Production's flags with a heap for a t4g.small (2 GiB) that also runs the rules server (Node,
-# a few hundred MB) and nginx -- connectivity-check sizing (28 Dec 2026). At t4g.medium this was
-# -Xms1536m -Xmx2048m. Production runs -Xms2560m -Xmx5120m on its own host.
+# Production's flags with a 1 GiB heap on the t4g.medium (4 GiB) app host, which also runs the
+# rules server (Node, a few hundred MB), nginx and, during a deploy, the physician webapp's npm
+# build (about 1.5 GiB): the heap was sized for a t4g.small and kept when the host grew, so the
+# build has room (28 Dec 2026). Production runs -Xms2560m -Xmx5120m on its own host.
 avni_server_opts: >-
   -Dlogging.file.name={{ avni_server_access_log_dir }}/chs.log
   -Dlogging.logback.rollingpolicy.max-file-size=5mb
@@ -200,8 +201,8 @@ superset_memory_limit: "3g"
 docker_apt_release: "{{ ansible_distribution_release }}"
 
 # --- App host: Tanuh's physician webapp (tanuh-webapp) ------------------------------
-# Production's release, built on the host, at tanuh.tanuhsamvit.avniproject.org. It talks only
+# Production's release, built on the host, at clinician.tanuhsamvit.avniproject.org. It talks only
 # to this installation's Avni: nginx passes the app's /api, /idp-details and the rest here.
 tanuh_webapp_git_ref: v1.12.3
 tanuh_webapp_avni_proxy_target: https://tanuhsamvit.avniproject.org
-tanuh_webapp_server_name: tanuh.tanuhsamvit.avniproject.org
+tanuh_webapp_server_name: clinician.tanuhsamvit.avniproject.org
