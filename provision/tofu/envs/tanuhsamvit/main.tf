@@ -77,8 +77,9 @@ module "avni_env" {
   enable_reporting_host    = true
   reporting_architecture   = "amd64"
   reporting_instance_class = "t3.medium"
-  # Superset and the physician webapp both move to this account (decided 28 Dec 2026), and share
-  # this host as they share production's tanuh-physician-app-superset.
+  # Superset and the physician webapp both move to this account (decided 28 Dec 2026). The webapp
+  # shares this host for now, copying production's tanuh-physician-app-superset, which shares only
+  # because of shared hosting; where it runs is open (docs/tanuh-open-questions.md, question 1).
   reporting_hostnames = {
     superset = 8088 # Tanuh's Superset image in Docker
     tanuh    = 8080 # the physician webapp: nginx serving the built app, proxying to Avni
