@@ -759,7 +759,9 @@ vapt-configure-reporting: vapt-vars
 #   TSV_SERVER_BUILD := <commit>
 #   TSV_SERVER_URL   := https://output.circle-artifacts.com/.../avni-server-0.0.1-SNAPSHOT.jar
 # and likewise TSV_WEBAPP_*, TSV_ETL_*, TSV_RULES_* (rules-server.tgz), TSV_INT_* (the
-# integration jar) and TSV_INT_WEBAPP_* (avni-int-admin-app.tgz).
+# integration jar) and TSV_INT_WEBAPP_* (avni-int-admin-app.tgz). The admin app is optional:
+# CircleCI compiles each environment's integration address into its build, so none of its
+# builds fits tanuhsamvit; with TSV_INT_WEBAPP_* unset it is neither published nor installed.
 #
 # Credentials in the environment, from the Identity Center profile:
 #   eval "$(aws configure export-credentials --profile tanuh-dedicated-saas --format env)"
@@ -788,7 +790,7 @@ TSV_ANSIBLE_ENV  := OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
 TSV_INT_JAR      := integrator-0.0.2-SNAPSHOT.jar
 TSV_ALL_BUILDS   := TSV_SERVER_BUILD TSV_SERVER_URL TSV_WEBAPP_BUILD TSV_WEBAPP_URL \
                     TSV_ETL_BUILD TSV_ETL_URL TSV_RULES_BUILD TSV_RULES_URL \
-                    TSV_INT_BUILD TSV_INT_URL TSV_INT_WEBAPP_BUILD TSV_INT_WEBAPP_URL
+                    TSV_INT_BUILD TSV_INT_URL
 
 check-tanuhsamvit-creds:
 	@test -n "$$AWS_ACCESS_KEY_ID" || \
@@ -826,13 +828,16 @@ tanuhsamvit-publish: check-tanuhsamvit-creds
 	curl -sfL -o $(TSV_WORK)/publish/avni-etl.jar '$(TSV_ETL_URL)'
 	curl -sfL -o $(TSV_WORK)/publish/rules-server.tgz '$(TSV_RULES_URL)'
 	curl -sfL -o $(TSV_WORK)/publish/integration.jar '$(TSV_INT_URL)'
-	curl -sfL -o $(TSV_WORK)/publish/avni-int-admin-app.tgz '$(TSV_INT_WEBAPP_URL)'
 	aws s3 cp $(TSV_WORK)/publish/avni-server.jar $(TSV_BUCKET)/avni-server-$(TSV_SERVER_BUILD).jar
 	aws s3 cp $(TSV_WORK)/publish/avni-webapp.tgz $(TSV_BUCKET)/avni-webapp-$(TSV_WEBAPP_BUILD).tgz
 	aws s3 cp $(TSV_WORK)/publish/avni-etl.jar $(TSV_BUCKET)/avni-etl-$(TSV_ETL_BUILD).jar
 	aws s3 cp $(TSV_WORK)/publish/rules-server.tgz $(TSV_BUCKET)/rules-server-$(TSV_RULES_BUILD).tgz
 	aws s3 cp $(TSV_WORK)/publish/integration.jar $(TSV_BUCKET)/integration-$(TSV_INT_BUILD).jar
+ifneq ($(TSV_INT_WEBAPP_BUILD),)
+	$(call tsv-need,TSV_INT_WEBAPP_URL)
+	curl -sfL -o $(TSV_WORK)/publish/avni-int-admin-app.tgz '$(TSV_INT_WEBAPP_URL)'
 	aws s3 cp $(TSV_WORK)/publish/avni-int-admin-app.tgz $(TSV_BUCKET)/avni-int-admin-app-$(TSV_INT_WEBAPP_BUILD).tgz
+endif
 
 ## Run by a person: it connects to the database (docs/tanuhsamvit.md).
 tanuhsamvit-db-bootstrap: tanuhsamvit-vars
@@ -878,11 +883,11 @@ tanuhsamvit-configure-etl: tanuhsamvit-vars
 
 ## Java 17: integration-service/build.gradle builds for it.
 tanuhsamvit-configure-integration: tanuhsamvit-vars
-	$(call tsv-need,TSV_INT_BUILD TSV_INT_WEBAPP_BUILD)
+	$(call tsv-need,TSV_INT_BUILD)
 	$(call tsv-fetch,integration-$(TSV_INT_BUILD).jar,$(TSV_INT_JAR))
-	$(call tsv-fetch,avni-int-admin-app-$(TSV_INT_WEBAPP_BUILD).tgz,avni-int-admin-app.tgz)
+	$(if $(TSV_INT_WEBAPP_BUILD),$(call tsv-fetch,avni-int-admin-app-$(TSV_INT_WEBAPP_BUILD).tgz,avni-int-admin-app.tgz))
 	APPLICATION_ZIP_PATH=$(TSV_WORK)/ APPLICATION_ZIP_FILE_NAME=$(TSV_INT_JAR) \
-	WEBAPP_ZIP_PATH=$(TSV_WORK)/ WEBAPP_ZIP_FILE_NAME=avni-int-admin-app.tgz \
+	$(if $(TSV_INT_WEBAPP_BUILD),WEBAPP_ZIP_PATH=$(TSV_WORK)/ WEBAPP_ZIP_FILE_NAME=avni-int-admin-app.tgz) \
 	$(TSV_ANSIBLE_ENV) ansible-playbook tanuhsamvit_integration_servers.yml -i $(TSV_INV) \
 	  --extra-vars @$(TSV_VARS_JSON) \
 	  --extra-vars '{"install_jdk":true,"java_apt_package":"openjdk-17-jdk"}' \

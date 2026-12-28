@@ -29,7 +29,9 @@
     - base
     - security
     - jdk
-    - int_web
+    # The admin app only when a build is given (TSV_INT_WEBAPP_BUILD in the Makefile).
+    - role: int_web
+      when: lookup('env', 'WEBAPP_ZIP_FILE_NAME') | length > 0
     - int_appserver
   post_tasks:
     - name: Install nginx

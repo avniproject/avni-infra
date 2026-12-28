@@ -84,7 +84,9 @@ avni-server is a single instance. A deploy restarts it and users see a short out
 
 ## The integration admin app
 
-The admin app answers only from the ETL host itself, where the service runs, as production's does. To reach it, tunnel to port 6013:
+Not installed yet (28 Dec 2026). CircleCI builds it once per environment with that environment's integration address compiled in (`env-templates/*.template` in `integration-admin-app`), so production's build would call production. It needs a build of its own for tanuhsamvit, set as `TSV_INT_WEBAPP_*`; until then publish and configure skip it.
+
+Once installed, the admin app answers only from the ETL host itself, where the service runs, as production's does. To reach it, tunnel to port 6013:
 
 ```
 ssh -o ProxyCommand="configure/scripts/eice-ssh-proxy.sh %h" -i ~/.ssh/id_ed25519 \
