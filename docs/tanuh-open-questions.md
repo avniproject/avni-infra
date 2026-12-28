@@ -85,11 +85,31 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 - Which account buys: commitments bought in the management account are shared across the organisation by default, so the discount may land on other accounts' usage. Whether to buy in `tanuh-dedicated-saas`, or turn off sharing for it, so the saving shows against this installation.
 - How it is billed: this account stays out of Tanuh's pass-through bill (see Decided), so whether, and how, the commitment's cost and saving are reflected in what Tanuh is charged for the dedicated installation.
 
+### 5. How do Tanuh's existing organisations move from shared production to the SaaS installation?
+
+*Raised 28 Dec 2026. To be planned and decided.*
+
+**Today:** Tanuh's organisations, with their users and data, live on Avni's shared production in the management account (118388513628), as do the SAMVIT feed and the Tanuh database link ([tanuh-link.md](tanuh-link.md)). The SaaS installation was decided as a fresh install (see Decided). This question is about moving the existing tenants onto it afterwards.
+
+**To plan:**
+- **Scope:** which organisations move (production, UAT, test), and whether all at once or one at a time.
+- **Data:** how an organisation's rows are taken out of the shared database and loaded into the new one: Avni's tables, the organisation's database role, its media in S3, and its ETL schema (rebuilt by ETL, or copied).
+- **Users and sign-in:** Tanuh's users are in production's Cognito pool. Cognito cannot export passwords, so either every user resets their password, or a migration trigger checks each user against the old pool once at first sign-in. How users are told.
+- **Field devices:** data not yet synced to shared production must be synced before the cut-over. How the Android app is pointed at `tanuhsamvit.avniproject.org`.
+- **Everything that reads Tanuh's data:** the physician webapp, Superset (question 1), the SAMVIT feed and the Tanuh database link, DQS and Samiksha in `tanuh-staging` and `tanuh-prod`, and any integration.
+- **The cut-over:** a downtime window, a freeze on changes in the old organisations, checks that counts match, and a way back if they do not.
+- **Afterwards:** when the organisations are removed from shared production, and what is kept as an archive.
+- **Order:** before or after Tanuh goes live on the SaaS installation, and how it fits questions 1 to 3.
+
+**To decide:**
+- Whether the organisations move at all, or Tanuh starts fresh on the SaaS installation and shared production keeps the history.
+- If they move: when, who signs off on Tanuh's side, and who runs it.
+
 ## Decided
 
 | Date | Decision | By |
 |---|---|---|
-| 25 Dec 2026 | The dedicated installation is a fresh install. Tanuh's organisations stay on shared production, and so do the SAMVIT feed and the Tanuh database link (see [tanuh-link.md](tanuh-link.md)). | Joy |
+| 25 Dec 2026 | The dedicated installation is a fresh install. Tanuh's organisations stay on shared production, and so do the SAMVIT feed and the Tanuh database link (see [tanuh-link.md](tanuh-link.md)). Whether they move later is question 5. | Joy |
 | 25 Dec 2026 | Services: avni-server with avni-webapp, rules-server, integration, ETL and Tanuh's Superset. No Metabase. The physician webapp was added on 28 Dec. | Joy |
 | 25 Dec 2026 | Start small (VAPT-sized hosts) and scale up before go-live. | Joy |
 | 25 Dec 2026 | Same builds as production for the first install. | Joy |
