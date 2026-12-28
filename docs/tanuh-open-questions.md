@@ -63,6 +63,28 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 - Do Tanuh's own components (Superset image, physician webapp) follow the same cycle, or their own?
 - Does deployment stay as `make` targets, or become a CircleCI deploy job with an approval step? The job would use an OIDC role in 458149162631.
 
+### 4. Should the SaaS installation's instances be reserved to reduce cost?
+
+*Raised 28 Dec 2026.*
+
+**Today:** everything in `tanuh-dedicated-saas` is planned on demand: three EC2 hosts and one RDS instance, sized only to check connectivity for now. Commitments trade a lower rate for paying for a fixed amount of capacity for one or three years, used or not.
+
+**Options:**
+
+| Option | For | Against |
+|---|---|---|
+| Stay on demand | No commitment while sizes and the service layout are still changing | The highest rate |
+| Compute Savings Plan (EC2) | Applies across instance families, sizes and Regions, so resizing and Graviton moves keep the discount | Commits to a spend per hour; does not cover RDS |
+| EC2 Instance Savings Plan or Reserved Instances | A deeper discount than a Compute Savings Plan | Tied to an instance family in a Region; a family change loses it |
+| RDS Reserved Instances | The database is the one host that runs all the time | Tied to engine, class family and deployment (single-AZ or Multi-AZ); going Multi-AZ later changes what is covered |
+
+**To decide:**
+- When: after the go-live sizing is settled (the runbook says what is sized up first), not on the connectivity sizes.
+- What: EC2 only, RDS only, or both; and how much of the running capacity to commit.
+- Term and payment: one or three years; no, partial or all upfront.
+- Which account buys: commitments bought in the management account are shared across the organisation by default, so the discount may land on other accounts' usage. Whether to buy in `tanuh-dedicated-saas`, or turn off sharing for it, so the saving shows against this installation.
+- How it is billed: this account stays out of Tanuh's pass-through bill (see Decided), so whether, and how, the commitment's cost and saving are reflected in what Tanuh is charged for the dedicated installation.
+
 ## Decided
 
 | Date | Decision | By |
