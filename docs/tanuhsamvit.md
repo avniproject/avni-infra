@@ -58,7 +58,7 @@ In order. Steps marked *person* connect to the database or change the management
 10. `make tanuhsamvit-configure-rules`
 11. `make tanuhsamvit-configure-etl`
 12. `make tanuhsamvit-configure-integration`
-13. `make tanuhsamvit-configure-reporting`: Superset. Its first start upgrades its metadata database; give it a few minutes.
+13. `make tanuhsamvit-configure-reporting`: Superset. Its first start upgrades its metadata database; give it a few minutes. On an empty metadata database the first run can fail at `superset db upgrade` with exit 137: two workers race to create the same tables, the container restarts and takes the upgrade with it. Run the target again (28 Dec 2026). If Docker itself fails to start on a new host (`docker.socket` failed, "no sockets found via socket activation"), run `sudo systemctl reset-failed docker.socket docker.service && sudo systemctl start docker.socket docker.service` on the host, then run the target again.
 14. `make tanuhsamvit-configure-webapp`: the physician webapp on the app host. It is built there with npm beside the running avni-server; on the connectivity sizes (t4g.small) watch for the build running out of memory.
 15. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
     ```

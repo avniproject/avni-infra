@@ -49,8 +49,10 @@
         dest: /etc/nginx/sites-enabled/avni-integration.conf
         mode: "0644"
         content: |
-          server_tokens off;
+          # server_tokens inside the server block: avni-etl.conf on the same host sets it at the
+          # top level, and nginx refuses the directive twice there.
           server {
+              server_tokens off;
               listen 80 default_server;
               server_name {{ int_appserver_app_url }};
               client_max_body_size 10M;

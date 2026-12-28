@@ -15,6 +15,8 @@
     - group_vars/tanuhsamvit_vars.yml
   vars:
     update_apt_cache: yes
+    # Superset runs in a container: no service user for the security role to create.
+    application_user: root
     # 22 through the Instance Connect Endpoint, 8088 from the load balancer.
     ufw_allowed_ports: ["22", "8088"]
   roles:
