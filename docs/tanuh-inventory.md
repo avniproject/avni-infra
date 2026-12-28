@@ -57,7 +57,7 @@ No DQS or SAMVIT dashboard here yet.
 | DNS zone `tanuhsamvit.avniproject.org` (Z09207471NXL2AW9HY3F8), delegated from `avniproject.org` in the management account | Exists |
 | Environment bucket `avni-tanuhsamvit-458149162631`, for builds and artefacts | Exists |
 | SES sending domain `tanuhsamvit.avniproject.org` (DKIM verified; SES still in sandbox mode) | Exists |
-| Avni core (server with webapp, rules-server, integration, ETL) and Tanuh's Superset | Planned |
+| Avni core (server with webapp, rules-server, integration, ETL), Tanuh's Superset and the physician webapp | Planned. Superset and the physician webapp are moving here from the management account (decided 28 Dec 2026) |
 
 ## tanuh-load-vapt-etc (936573213727)
 

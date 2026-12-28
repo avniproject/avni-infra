@@ -8,6 +8,7 @@ Tanuh's dedicated Avni, at `https://tanuhsamvit.avniproject.org`, in AWS account
 | avni-etl | ETL host, t4g.micro | `tanuhsamvit.avniproject.org/etl` |
 | avni-integration-service and its admin app | Integration host, t4g.micro | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
 | Tanuh's Superset | Reporting host, t3.medium | `superset.tanuhsamvit.avniproject.org` |
+| Tanuh's physician webapp (tanuh-webapp) | Reporting host, built there from the `tanuh-webapp` repository at production's release | `tanuh.tanuhsamvit.avniproject.org`, talking to this installation's Avni |
 | Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.micro, 20 GB, single-AZ | Private |
 
 Sizes are the smallest that run, to bring everything online and check connectivity (28 Dec 2026). Size up before Tanuh's users depend on it: the database first (Performance Insights returns from db.t4g.medium), then the hosts and the Java heaps in `configure/group_vars/tanuhsamvit_vars.yml`.
@@ -39,7 +40,7 @@ All in the account, none in the repo:
 ## Before the first apply
 
 1. **Production's builds.** Find the commit and CircleCI artefact URL of production's current build of avni-server, avni-webapp, avni-etl, rules-server, avni-integration-service and the integration admin app, from the last successful production deploy of each on CircleCI. Put them in `configure/tanuhsamvit.mk` (ignored by git); the Makefile's tanuhsamvit section shows the variable names.
-2. **Approval.** The apply creates about 145 resources in 458149162631. The Superset step changes production's ECR repository policy in the management account. Both need a go-ahead.
+2. **Approval.** The apply creates about 153 resources in 458149162631. The Superset step changes production's ECR repository policy in the management account. Both need a go-ahead.
 
 ## First build
 
@@ -57,7 +58,7 @@ In order. Steps marked *person* connect to the database or change the management
 10. `make tanuhsamvit-configure-rules`
 11. `make tanuhsamvit-configure-etl`
 12. `make tanuhsamvit-configure-integration`
-13. `make tanuhsamvit-configure-reporting`. Superset's first start upgrades its metadata database; give it a few minutes.
+13. `make tanuhsamvit-configure-reporting`: Superset, then the physician webapp. Superset's first start upgrades its metadata database; give it a few minutes. One at a time: `EXTRA_ARGS='--tags tanuh_superset'` or `--tags tanuh_webapp`.
 14. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
     ```
     aws cognito-idp admin-create-user --user-pool-id <pool> --username admin \
@@ -66,7 +67,7 @@ In order. Steps marked *person* connect to the database or change the management
     aws cognito-idp admin-set-user-password --user-pool-id <pool> --username admin --password '<password>' --permanent
     ```
     `<pool>` is `tofu output -raw cognito_user_pool_id`. Keep the password in SSM as `/avni/tanuhsamvit/admin-password`.
-15. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), and check that every alarm is OK in CloudWatch.
+15. Check: sign in to the webapp as `admin`, create Tanuh's organisation, open Superset at `https://superset.tanuhsamvit.avniproject.org/login/` (user `admin`, password in SSM), open the physician webapp at `https://tanuh.tanuhsamvit.avniproject.org`, and check that every alarm is OK in CloudWatch.
 
 ## Deploying a new release
 
@@ -108,7 +109,7 @@ Try a database restore once, before Tanuh's users depend on this environment.
 
 Alarms email avni-infra@samanvayfoundation.org through SNS topic `avni-tanuhsamvit-alerts`:
 
-- a load balancer target unhealthy for 5 minutes: app, ETL, integration, Superset
+- a load balancer target unhealthy for 5 minutes: app, ETL, integration, Superset, the physician webapp
 - avni-server returning more than 20 5xx responses in each of two 5-minute periods
 - a host failing its EC2 status checks for 5 minutes
 - the database's CPU above 80% for 15 minutes

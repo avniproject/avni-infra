@@ -1,6 +1,10 @@
 ---
-# The reporting host: Tanuh's Superset only, as production's prod_tanuh_superset_servers.yml,
-# at https://superset.tanuhsamvit.avniproject.org.
+# The reporting host: Tanuh's Superset and the physician webapp, as production's shared Tanuh
+# host (prod_tanuh_superset_servers.yml, prod_tanuh_webapp_servers.yml), at
+# https://superset.tanuhsamvit.avniproject.org and https://tanuh.tanuhsamvit.avniproject.org.
+#
+# Two plays, as VAPT's: the tanuh_superset role feeds the shared docker role through
+# app_container_* defaults, kept out of the webapp's play.
 #   make tanuhsamvit-configure-reporting
 - name: Tanuh Superset (tanuhsamvit)
   hosts: reporting
@@ -13,7 +17,8 @@
     - group_vars/tanuhsamvit_vars.yml
   vars:
     update_apt_cache: yes
-    # 22 through the Instance Connect Endpoint, 8088 from the load balancer.
+    # 22 through the Instance Connect Endpoint, 8088 from the load balancer. The webapp's play
+    # opens its own 8080.
     ufw_allowed_ports: ["22", "8088"]
   roles:
     - base
@@ -22,3 +27,15 @@
     # and the repository's own policy must admit this account (docs/tanuhsamvit.md).
     - ecr_docker_auth
     - tanuh_superset
+
+- name: tanuh-webapp (tanuhsamvit)
+  hosts: reporting
+  become: yes
+  become_user: root
+  tags: [tanuh_webapp]
+  vars_files:
+    - group_vars/tanuhsamvit_vars.yml
+  vars:
+    update_apt_cache: yes
+  roles:
+    - tanuh_webapp

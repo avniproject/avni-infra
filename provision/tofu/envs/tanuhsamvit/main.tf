@@ -11,6 +11,7 @@
 #   avni-etl                                  ETL host            /etl on the same name
 #   avni-integration-service                  integration host    https://integration.tanuhsamvit.avniproject.org
 #   Tanuh's Superset                          reporting host      https://superset.tanuhsamvit.avniproject.org
+#   Tanuh's physician webapp (tanuh-webapp)   reporting host      https://tanuh.tanuhsamvit.avniproject.org
 #   Postgres 16                               RDS
 #
 # Made once, before the first apply, and kept when the environment is destroyed:
@@ -52,8 +53,9 @@ module "avni_env" {
   #   avni-etl     t4g.micro  (2 vCPU, 1 GiB) [t4g.small]
   #   integration  t4g.micro  (2 vCPU, 1 GiB) [t4g.small] -- the Java service and nginx for its
   #                admin app
-  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- unchanged: Superset's first `db upgrade` was
-  #                killed at 2 GB in VAPT, so a 2 GiB t3.small is too small. x86: the image is
+  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- Superset and the physician webapp, as production's
+  #                t3.medium runs them. Unchanged: Superset's first `db upgrade` was killed at
+  #                2 GB in VAPT, so a 2 GiB t3.small is too small. x86: the Superset image is
   #                published for linux/amd64 only
   #   database     db.t4g.micro (2 vCPU, 1 GiB) [db.t4g.medium], 20 GB [50]. Performance Insights
   #                off: RDS offers it from db.t4g.medium. max_connections resolves to about 80,
@@ -75,8 +77,11 @@ module "avni_env" {
   enable_reporting_host    = true
   reporting_architecture   = "amd64"
   reporting_instance_class = "t3.medium"
+  # Superset and the physician webapp both move to this account (decided 28 Dec 2026), and share
+  # this host as they share production's tanuh-physician-app-superset.
   reporting_hostnames = {
     superset = 8088 # Tanuh's Superset image in Docker
+    tanuh    = 8080 # the physician webapp: nginx serving the built app, proxying to Avni
   }
   # Tanuh's Superset image is in the management account's ECR.
   ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]

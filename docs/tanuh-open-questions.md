@@ -6,20 +6,22 @@ The dedicated installation this mostly concerns is in the `tanuh-dedicated-saas`
 
 ## Open
 
-### 1. Do Superset and the physician webapp move to the SaaS account?
+### 1. How do Superset and the physician webapp move to the SaaS account?
 
-*Raised 25 Dec 2026.*
+*Raised 25 Dec 2026. That they move was decided on 28 Dec 2026 (see Decided); how is open.*
 
 **Today:**
 - Tanuh's Superset (`tanuh-reporting-superset.avniproject.org`) and the physician webapp (`tanuh.avniproject.org`) share one host in the management account (118388513628): `tanuh-physician-app-superset`, i-02a4312ae6e429d68, a t3.medium. It sits behind production's `reporting-alb`.
 - The Superset image is in the management account's ECR (`avniproject/tanuh-superset`).
 
-**The plan so far:** the dedicated installation runs its own Superset. The physician webapp is not in it.
+**The plan so far:** the dedicated installation runs both on its reporting host, at `superset.tanuhsamvit.avniproject.org` and `tanuh.tanuhsamvit.avniproject.org`. The physician webapp there talks to the dedicated installation's Avni.
 
 **To decide:**
-- Does production Tanuh Superset move to the SaaS account, or run in both places for a while?
-- Does the physician webapp move? If it does, which Avni does it talk to: shared production or the dedicated installation?
-- If anything moves, what is the cut-over: DNS change, data, users?
+- The cut-over: do the production names (`tanuh.avniproject.org`, `tanuh-reporting-superset.avniproject.org`) move to the new account, and when? Until then both copies run.
+- Superset's content: are production's dashboards, charts and users exported to the new Superset, or rebuilt?
+- Superset's data: production's Superset reads Tanuh's reporting data through the link in Avni's production VPC ([tanuh-link.md](tanuh-link.md)). What does the new one read, and how does it reach it from this account?
+- Does the image stay in the management account's ECR, pulled across accounts, or move to this account's?
+- The UAT copy of the physician webapp (port 8081 on production's host): does it move too, or go with question 2?
 
 ### 2. How is UAT/staging provided for the SaaS installation?
 
@@ -66,8 +68,9 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 | Date | Decision | By |
 |---|---|---|
 | 25 Dec 2026 | The dedicated installation is a fresh install. Tanuh's organisations stay on shared production, and so do the SAMVIT feed and the Tanuh database link (see [tanuh-link.md](tanuh-link.md)). | Joy |
-| 25 Dec 2026 | Services: avni-server with avni-webapp, rules-server, integration, ETL and Tanuh's Superset. No Metabase. | Joy |
+| 25 Dec 2026 | Services: avni-server with avni-webapp, rules-server, integration, ETL and Tanuh's Superset. No Metabase. The physician webapp was added on 28 Dec. | Joy |
 | 25 Dec 2026 | Start small (VAPT-sized hosts) and scale up before go-live. | Joy |
 | 25 Dec 2026 | Same builds as production for the first install. | Joy |
-| 25 Dec 2026 | DQS and the other Tanuh-specific services in `tanuh-staging` and `tanuh-prod` (the SAMVIT dashboard, Samiksha) stay in those accounts. They do not move to the SaaS account. Superset and the physician webapp are question 1. | Joy |
+| 28 Dec 2026 | Tanuh's Superset and the physician webapp move to the SaaS account. Both run on the dedicated installation's reporting host; the physician webapp talks to the dedicated installation's Avni. How they move is question 1. | Joy |
+| 25 Dec 2026 | DQS and the other Tanuh-specific services in `tanuh-staging` and `tanuh-prod` (the SAMVIT dashboard, Samiksha) stay in those accounts. They do not move to the SaaS account. | Joy |
 | 25 Dec 2026 | Costs in `tanuh-dedicated-saas` do not flow into Tanuh's monthly pass-through bill. Its resources are tagged `Client=tanuh-dedicated-saas`, never `Client=tanuh`: the bill's variable part reads organisation-wide Cost Explorer data for `Client=tanuh`. | Joy |
