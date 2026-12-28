@@ -32,6 +32,7 @@ All in the account, none in the repo:
 |---|---|
 | Database master password (`openchs`) | Secrets Manager, managed by RDS; `tofu output db_master_secret_arn` |
 | Media bucket key (avni-server and ETL use it for S3 and Cognito) | SSM `/avni/tanuhsamvit/media-access-key-id`, `media-secret-access-key`, written by OpenTofu |
+| Super-admin `admin`'s Cognito password | SSM `/avni/tanuhsamvit/admin-password` (made by hand, step 15) |
 | Superset's database password, secret key and admin password; the integration database password; the default organisation-user database password; upload-user's password | SSM `/avni/tanuhsamvit/*`, created on first use by `configure/scripts/tanuhsamvit-extra-vars.py` and never overwritten |
 | OpenTofu state | S3 `avni-tofu-state-458149162631`, encrypted with the KMS key `alias/avni-tofu-state` |
 
@@ -60,7 +61,7 @@ In order. Steps marked *person* connect to the database or change the management
 12. `make tanuhsamvit-configure-integration`
 13. `make tanuhsamvit-configure-reporting`: Superset. Its first start upgrades its metadata database; give it a few minutes. On an empty metadata database the first run can fail at `superset db upgrade` with exit 137: two workers race to create the same tables, the container restarts and takes the upgrade with it. Run the target again (28 Dec 2026). If Docker itself fails to start on a new host (`docker.socket` failed, "no sockets found via socket activation"), run `sudo systemctl reset-failed docker.socket docker.service && sudo systemctl start docker.socket docker.service` on the host, then run the target again.
 14. `make tanuhsamvit-configure-webapp`: the physician webapp on the app host. It is built there with npm beside the running avni-server; on the connectivity sizes (t4g.small) watch for the build running out of memory.
-15. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Read its UUID with `select uuid from users where id = 1;` and create the Cognito user with that as `custom:userUUID`:
+15. *Person.* Create the super-admin's sign-in. Flyway creates the Avni user `admin` (users id 1), but not its Cognito user. Its UUID is fixed by `V0_3__CreateOpenCHSUser.sql`: `5fed2907-df3a-4867-aef5-c87f4c78a31a`. Create the Cognito user with that as `custom:userUUID`. Done 28 Dec 2026: email avni-infra@samanvayfoundation.org, password in SSM `/avni/tanuhsamvit/admin-password`.
     ```
     aws cognito-idp admin-create-user --user-pool-id <pool> --username admin \
       --user-attributes Name=custom:userUUID,Value=<uuid> Name=email,Value=<address> Name=email_verified,Value=true \
