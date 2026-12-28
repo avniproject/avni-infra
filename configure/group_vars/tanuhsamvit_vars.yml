@@ -4,8 +4,8 @@
 #
 # Modelled on vapt_vars.yml, which follows prod_vars.yml. Differences from production:
 #   - its own database, Cognito pool, bucket and hostnames
-#   - sized small: one t4g.medium app host shared with the rules server, t4g.small ETL and
-#     integration hosts, a t3.medium for Superset
+#   - sized to check connectivity: one t4g.small app host shared with the rules server, t4g.micro
+#     ETL and integration hosts, a t3.medium for Superset
 #   - no Metabase and no physician webapp; Tanuh's Superset is the only reporting system
 #   - outbound integrations (MSG91, Glific, Exotel, AMRIT, Bahmni) are off until Tanuh needs one
 #   - no Bugsnag and no New Relic yet (docs/tanuhsamvit.md lists what monitoring there is)
@@ -28,24 +28,25 @@ avni_server_db_password: "{{ tsv_db_password }}"
 
 # --- JVM ---------------------------------------------------------------------
 #
-# Production's flags with a heap for a t4g.medium (4 GiB) that also runs the rules server (Node,
-# a few hundred MB) and nginx. Production runs -Xms2560m -Xmx5120m on its own host.
+# Production's flags with a heap for a t4g.small (2 GiB) that also runs the rules server (Node,
+# a few hundred MB) and nginx -- connectivity-check sizing (28 Dec 2026). At t4g.medium this was
+# -Xms1536m -Xmx2048m. Production runs -Xms2560m -Xmx5120m on its own host.
 avni_server_opts: >-
   -Dlogging.file.name={{ avni_server_access_log_dir }}/chs.log
   -Dlogging.logback.rollingpolicy.max-file-size=5mb
   -Dlogging.logback.rollingpolicy.max-history=180
   -Dserver.tomcat.accesslog.max-days=180
-  -Xms1536m -Xmx2048m
+  -Xms512m -Xmx1024m
   -XX:MaxMetaspaceSize=384m -XX:CompressedClassSpaceSize=128m
   -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath={{ avni_server_access_log_dir }}/
   -XX:OnOutOfMemoryError="/bin/kill -9 %p"
   -XX:ErrorFile={{ avni_server_access_log_dir }}/jvm.log
   -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
 
-# Production's flags with a heap that fits a t4g.small (2 GiB) beside nginx. Production runs
-# -Xms1228m -Xmx1228m.
+# Production's flags with a heap that fits a t4g.micro (1 GiB) beside nginx -- connectivity-check
+# sizing (28 Dec 2026); -Xms768m -Xmx1024m on a t4g.small. Production runs -Xms1228m -Xmx1228m.
 etl_server_opts: >-
-  -Xms768m -Xmx1024m
+  -Xms256m -Xmx512m
   -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=128m
   -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/avni-etl-service/
   -XX:OnOutOfMemoryError="/bin/kill -9 %p"
@@ -156,8 +157,9 @@ scheduled_job_repeat_interval: "360"
 int_appserver_app_url: "integration.tanuhsamvit.avniproject.org"
 int_appserver_db_url: "jdbc:postgresql://{{ tsv_db_host }}:5432/avni_int"
 int_appserver_db_password: "{{ tsv_integration_db_password }}"
-# Production's flags with a heap that fits a t4g.small beside nginx.
-int_server_opts: " --enable-preview -Xms512m -Xmx1024m"
+# Production's flags with a heap that fits a t4g.micro (1 GiB) beside nginx -- connectivity-check
+# sizing (28 Dec 2026); -Xms512m -Xmx1024m on a t4g.small.
+int_server_opts: " --enable-preview -Xms256m -Xmx512m"
 avni_api_url: "https://tanuhsamvit.avniproject.org"
 healthcheck_ping_key: ""
 power_avni_api_user: ""

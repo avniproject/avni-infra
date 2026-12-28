@@ -171,7 +171,7 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = false
 
-  performance_insights_enabled = true
+  performance_insights_enabled = var.db_performance_insights
   monitoring_interval          = 60
   monitoring_role_arn          = aws_iam_role.rds_monitoring.arn
 

@@ -45,25 +45,29 @@ module "avni_env" {
   waf_ip_sets        = jsondecode(file("${path.module}/waf/ip-sets.json"))
   alb_access_logs    = true
 
-  # Small to start (decided 25 Dec 2026); sized up before go-live.
-  #   avni-server  t4g.medium (2 vCPU, 4 GiB) -- the JVM, the served webapp and the rules server
-  #                (Node, under pm2) on one host, as production runs them
-  #   avni-etl     t4g.small  (2 vCPU, 2 GiB)
-  #   integration  t4g.small  (2 vCPU, 2 GiB) -- the Java service and nginx for its admin app
-  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- Tanuh's Superset only. x86: the image is published
-  #                for linux/amd64 only
-  #   database     db.t4g.medium (2 vCPU, 4 GiB) -- the smallest class with Performance Insights,
-  #                which the module turns on
-  app_instance_class = "t4g.medium"
+  # Smallest that runs, to bring everything online and check connectivity (decided 28 Dec 2026);
+  # sized up before real use. 25 Dec plan in brackets.
+  #   avni-server  t4g.small  (2 vCPU, 2 GiB) [t4g.medium] -- the JVM, the served webapp and the
+  #                rules server (Node, under pm2) on one host, as production runs them
+  #   avni-etl     t4g.micro  (2 vCPU, 1 GiB) [t4g.small]
+  #   integration  t4g.micro  (2 vCPU, 1 GiB) [t4g.small] -- the Java service and nginx for its
+  #                admin app
+  #   reporting    t3.medium  (2 vCPU, 4 GiB) -- unchanged: Superset's first `db upgrade` was
+  #                killed at 2 GB in VAPT, so a 2 GiB t3.small is too small. x86: the image is
+  #                published for linux/amd64 only
+  #   database     db.t4g.micro (2 vCPU, 1 GiB) [db.t4g.medium], 20 GB [50]. Performance Insights
+  #                off: RDS offers it from db.t4g.medium. max_connections resolves to about 80,
+  #                enough for idle services. Storage only grows, so it starts at gp3's minimum
+  app_instance_class = "t4g.small"
   app_instance_count = 1
 
   enable_etl         = true
-  etl_instance_class = "t4g.small"
+  etl_instance_class = "t4g.micro"
   # avni-webapp reaches ETL at /etl on its own origin; nginx on the ETL host strips the prefix.
   etl_route_port = 8080
 
   enable_integration         = true
-  integration_instance_class = "t4g.small"
+  integration_instance_class = "t4g.micro"
   # nginx keeps the admin app to the host itself, as production's int_admin_public: false; the
   # load balancer checks a page nginx serves on its own (tanuhsamvit_integration_servers.yml).
   integration_health_path = "/lb-health"
@@ -77,8 +81,9 @@ module "avni_env" {
   # Tanuh's Superset image is in the management account's ECR.
   ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]
 
-  db_instance_class    = "db.t4g.medium"
-  db_allocated_storage = 50
+  db_instance_class       = "db.t4g.micro"
+  db_allocated_storage    = 20
+  db_performance_insights = false
   # RDS no longer creates production's 16.8; 16.13, as VAPT.
   db_engine_version = "16.13"
   # Single-AZ to start. Multi-AZ before go-live is part of sizing up.

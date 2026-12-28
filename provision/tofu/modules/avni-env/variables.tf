@@ -692,3 +692,9 @@ variable "cognito_verification_sms" {
     error_message = "The verification SMS must contain {####}."
   }
 }
+
+variable "db_performance_insights" {
+  description = "Performance Insights on the main database. RDS offers it from db.t4g.medium up; turn it off to run on a smaller class."
+  type        = bool
+  default     = true
+}

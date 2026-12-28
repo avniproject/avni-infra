@@ -4,11 +4,13 @@ Tanuh's dedicated Avni, at `https://tanuhsamvit.avniproject.org`, in AWS account
 
 | Piece | Where | Address |
 |---|---|---|
-| avni-server, avni-webapp, rules-server | App host, t4g.medium | `tanuhsamvit.avniproject.org` (rules-server is local to the host, port 3000) |
-| avni-etl | ETL host, t4g.small | `tanuhsamvit.avniproject.org/etl` |
-| avni-integration-service and its admin app | Integration host, t4g.small | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
+| avni-server, avni-webapp, rules-server | App host, t4g.small | `tanuhsamvit.avniproject.org` (rules-server is local to the host, port 3000) |
+| avni-etl | ETL host, t4g.micro | `tanuhsamvit.avniproject.org/etl` |
+| avni-integration-service and its admin app | Integration host, t4g.micro | `integration.tanuhsamvit.avniproject.org` answers only `/lb-health`; the admin app is reached by tunnel |
 | Tanuh's Superset | Reporting host, t3.medium | `superset.tanuhsamvit.avniproject.org` |
-| Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.medium, single-AZ | Private |
+| Databases `openchs`, `avni_int`, `superset` | RDS `avni-tanuhsamvit`, db.t4g.micro, 20 GB, single-AZ | Private |
+
+Sizes are the smallest that run, to bring everything online and check connectivity (28 Dec 2026). Size up before Tanuh's users depend on it: the database first (Performance Insights returns from db.t4g.medium), then the hosts and the Java heaps in `configure/group_vars/tanuhsamvit_vars.yml`.
 
 Infrastructure: `provision/tofu/envs/tanuhsamvit` (OpenTofu, module `avni-env`). Configuration: `configure/tanuhsamvit_*.yml` and `configure/group_vars/tanuhsamvit_vars.yml`, run through the `tanuhsamvit-*` targets in `configure/Makefile`. Every host is private; SSH goes through the EC2 Instance Connect Endpoint (`configure/scripts/eice-ssh-proxy.sh`).
 
