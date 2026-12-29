@@ -143,8 +143,8 @@ avni_endpoint_end_of_life_1: "2024-09-27"
 avni_server_legacy_longitudinal_export_limit: "30000"
 avni_show_templates: "true"
 avni_default_org_user_db_password: "{{ tsv_default_org_user_db_password }}"
-avni_server_model_key_encryption_key: ""
-avni_server_storage_credentials_key: ""
+avni_server_model_key_encryption_key: "{{ tsv_model_key_encryption_key }}"
+avni_server_storage_credentials_key: "{{ tsv_storage_credentials_key }}"
 
 # --- Reporting: Superset only ---------------------------------------------------
 avni_reporting_system_0_name: "Superset Reports"

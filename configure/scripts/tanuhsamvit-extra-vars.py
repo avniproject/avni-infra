@@ -15,6 +15,7 @@ The variables carry a tsv_ prefix (tanuhsamvit), as group_vars/tanuhsamvit_vars.
 
 OUTPUT IS SECRET. The caller writes it to a file created under umask 077.
 """
+import base64
 import json
 import os
 import secrets
@@ -38,6 +39,11 @@ GENERATED = {
     # upload-user's Cognito password, set by provision/scripts/upload-user.sh. The rules server
     # signs in as upload-user with it during CSV uploads.
     "upload-user-password": lambda: "Up1-" + secrets.token_hex(12),
+    # avni-server's master keys (OPENCHS_MODEL_KEY_ENCRYPTION_KEY, OPENCHS_STORAGE_CREDENTIALS_KEY):
+    # 32 random bytes, base64, as production's. They encrypt model keys and storage credentials
+    # that organisations save, so a changed key makes those unreadable -- never rotate by hand.
+    "model-key-encryption-key": lambda: base64.b64encode(secrets.token_bytes(32)).decode(),
+    "storage-credentials-key": lambda: base64.b64encode(secrets.token_bytes(32)).decode(),
 }
 
 

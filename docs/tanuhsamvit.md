@@ -34,6 +34,7 @@ All in the account, none in the repo:
 | Media bucket key (avni-server and ETL use it for S3 and Cognito) | SSM `/avni/tanuhsamvit/media-access-key-id`, `media-secret-access-key`, written by OpenTofu |
 | Super-admin `admin`'s Cognito password | SSM `/avni/tanuhsamvit/admin-password` (made by hand, step 15) |
 | Superset's database password, secret key and admin password; the integration database password; the default organisation-user database password; upload-user's password | SSM `/avni/tanuhsamvit/*`, created on first use by `configure/scripts/tanuhsamvit-extra-vars.py` and never overwritten |
+| avni-server's master keys for organisations' saved model keys and storage credentials | SSM `/avni/tanuhsamvit/model-key-encryption-key`, `storage-credentials-key`, created on first use by the same script. Never rotate: what was saved under them becomes unreadable |
 | New Relic licence key | SSM `/avni/tanuhsamvit/newrelic-license-key`, copied by hand from the load test's `/avni/loadtest/newrelic-license-key` (same New Relic account) |
 | OpenTofu state | S3 `avni-tofu-state-458149162631`, encrypted with the KMS key `alias/avni-tofu-state` |
 
