@@ -10,7 +10,8 @@
 #   - no Metabase; Tanuh's Superset is the only reporting system, on its own host. The physician
 #     webapp runs on the app host
 #   - outbound integrations (MSG91, Glific, Exotel, AMRIT, Bahmni) are off until Tanuh needs one
-#   - no Bugsnag and no New Relic yet (docs/tanuhsamvit.md lists what monitoring there is)
+#   - no Bugsnag yet; New Relic on avni-server and ETL, as production, in the load test's account
+#     (docs/tanuhsamvit.md lists what monitoring there is)
 #
 # Secrets are passed in by the Makefile as tsv_* extra-vars (scripts/tanuhsamvit-extra-vars.py),
 # read from Secrets Manager and SSM under /avni/tanuhsamvit/ -- never written here.
@@ -35,6 +36,9 @@ avni_server_db_password: "{{ tsv_db_password }}"
 # build (about 1.5 GiB): the heap was sized for a t4g.small and kept when the host grew, so the
 # build has room (28 Dec 2026). Production runs -Xms2560m -Xmx5120m on its own host.
 avni_server_opts: >-
+  -Dnewrelic.environment={{ newrelic_environment }}
+  -Dnewrelic.config.app_name=tanuhsamvit-server
+  -javaagent:/opt/newrelic/newrelic.jar
   -Dlogging.file.name={{ avni_server_access_log_dir }}/chs.log
   -Dlogging.logback.rollingpolicy.max-file-size=5mb
   -Dlogging.logback.rollingpolicy.max-history=180
@@ -50,12 +54,30 @@ avni_server_opts: >-
 # integration service and nginx -- connectivity-check sizing (28 Dec 2026). Production runs
 # -Xms1228m -Xmx1228m.
 etl_server_opts: >-
+  -Dnewrelic.environment={{ newrelic_environment }}
+  -Dnewrelic.config.app_name=tanuhsamvit-etl
+  -javaagent:/opt/newrelic/newrelic.jar
   -Xms256m -Xmx512m
   -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=128m
   -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/avni-etl-service/
   -XX:OnOutOfMemoryError="/bin/kill -9 %p"
   -XX:ErrorFile=/var/log/avni-etl-service/jvm.log
   -XX:+UseStringDeduplication -XX:-OmitStackTraceInFastThrow
+
+# --- New Relic ------------------------------------------------------------------
+#
+# The load test's account (8563864, EU region), renamed Tanuh Samvit on 29 Dec 2026; the load test
+# reports there as avni-loadtest. Each JVM names itself with -Dnewrelic.config.app_name above, so
+# avni-server and ETL are separate apps in the UI; newrelic_app_name is only the fallback in
+# /opt/newrelic/newrelic.yml. Integration runs without the agent, as production's does. The key
+# is in SSM at /avni/tanuhsamvit/newrelic-license-key, passed in by the Makefile.
+newrelic_app_name: "tanuhsamvit"
+newrelic_environment: "tanuhsamvit"
+newrelic_agent_enabled: "true"
+newrelic_license_key: "{{ tsv_newrelic_license_key }}"
+# Both off, as production.
+newrelic_application_logging_enabled: "false"
+newrelic_distributed_tracing_enabled: "false"
 
 # --- Identity: Cognito, as production -----------------------------------------
 avni_idp_type: "cognito"

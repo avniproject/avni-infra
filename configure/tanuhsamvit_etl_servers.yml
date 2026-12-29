@@ -1,5 +1,5 @@
 ---
-# avni-etl, as production (prod_etl_servers.yml) less New Relic. The host also runs the
+# avni-etl, as production (prod_etl_servers.yml), with New Relic. The host also runs the
 # integration service (tanuhsamvit_integration_servers.yml), as production's int-prod does.
 #   make tanuhsamvit-configure-etl
 - name: Configure etl servers (tanuhsamvit)
@@ -18,6 +18,7 @@
     - base
     - security
     - jdk
+    - newrelic
     - etl_appserver
   # avni-webapp calls ETL at /etl on its own origin. The load balancer sends /etl/* here (module
   # etl_route_port), and nginx strips the prefix exactly as production's location /etl/ does

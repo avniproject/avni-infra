@@ -1,6 +1,6 @@
 ---
-# avni-server with avni-webapp on tanuhsamvit's app host, as production (prod_avni_servers.yml)
-# less New Relic.
+# avni-server with avni-webapp on tanuhsamvit's app host, as production
+# (prod_avni_servers.yml), with New Relic.
 #   make tanuhsamvit-configure-server
 - name: Configure avni servers (tanuhsamvit)
   hosts: avniservers
@@ -19,5 +19,6 @@
     - base
     - security
     - jdk
+    - newrelic
     - avni_web
     - avni_appserver

@@ -60,6 +60,13 @@ def param(name: str) -> str:
                "--region", REGION, "--query", "Parameter.Value", "--output", "text").stdout.strip()
 
 
+def required_param(name: str) -> str:
+    value = param(name)
+    if not value:
+        sys.exit(f"{name} is empty or missing -- see docs/tanuhsamvit.md, Monitoring")
+    return value
+
+
 def ensure_param(short: str) -> str:
     name = f"{PREFIX}/{short}"
     got = run("aws", "ssm", "get-parameter", "--name", name, "--with-decryption",
@@ -98,6 +105,9 @@ def main() -> None:
         "tsv_media_secret_key": param(f"{PREFIX}/media-secret-access-key"),
         "tsv_cognito_user_pool_id": tofu_output("cognito_user_pool_id"),
         "tsv_cognito_client_id": tofu_output("cognito_client_id"),
+        # Copied by hand from the load test's /avni/loadtest/newrelic-license-key: tanuhsamvit
+        # reports to the same New Relic account (8563864, EU, named Tanuh Samvit).
+        "tsv_newrelic_license_key": required_param(f"{PREFIX}/newrelic-license-key"),
     }
     for short in GENERATED:
         out[VAR_PREFIX + short.replace("-", "_")] = ensure_param(short)
