@@ -126,6 +126,8 @@ This is about a UAT/staging copy of the core Avni services: avni-server with avn
 | Start-up recovery of bulk uploads | A copy that starts marks uploads updated in the last two hours and still running as failed, and runs them again, even if the other copy is still working on them |
 | In-memory locks (user ID prefixes, identifier assignments) | They hold within one copy only, so two requests at once could create overlapping identifiers |
 
+**Planned:** horizontal scaling of avni-server is planned product work, tracked in [avni-product#1946](https://github.com/avniproject/avni-product/issues/1946). It will land over the coming months.
+
 **What has to change in the infrastructure:**
 - The module puts every host in the same subnet, so in one Availability Zone. A second host has to go in another zone to survive a zone failure.
 - The database is single-AZ. Multi-AZ is planned before go-live; without it the database is still a single point of failure.
