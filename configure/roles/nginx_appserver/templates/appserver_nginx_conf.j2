@@ -1,7 +1,7 @@
 server_tokens off;
 
 server {
-    server_name              {{public_url}}
+    server_name              {{public_url}};
     client_max_body_size     10M;
 {% if behind_load_balancer | default(false) %}
 
