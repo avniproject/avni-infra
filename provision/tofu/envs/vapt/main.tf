@@ -80,6 +80,16 @@ module "avni_env" {
   # As production's openchs client.
   cognito_explicit_auth_flows = ["ALLOW_CUSTOM_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH"]
 
+  # tanuh-webapp uploads mammograms and reports to the media bucket, and reads them back, straight
+  # from the browser.
+  media_cors_rules = [{
+    id              = "tanuh-webapp"
+    allowed_origins = ["https://tanuh.vapt.avniproject.org"]
+    allowed_methods = ["GET", "PUT"]
+    allowed_headers = ["content-type"]
+    max_age_seconds = 3000
+  }]
+
   # Tanuh's Superset image lives in the production account's ECR. Its repository policy must also
   # allow this account to pull (a change in the production account).
   ecr_pull_repository_arns = ["arn:aws:ecr:ap-south-1:118388513628:repository/avniproject/tanuh-superset"]
