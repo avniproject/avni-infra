@@ -177,7 +177,9 @@ tanuh_superset_admin_email: "avni@samanvayfoundation.org"
 superset_memory_limit: "3g"
 
 # --- Reporting host: tanuh-webapp -------------------------------------------------
-# Production's release, proxying to this environment's Avni instead of app.avniproject.org.
-tanuh_webapp_git_ref: v1.12.3
+# The open 1.13 branch, ahead of production's release, so that the audit covers breast cancer
+# screening. 1.13 has no release tag yet, so this is a commit; move it to v1.13.0 once tagged.
+# Proxies to this environment's Avni instead of app.avniproject.org.
+tanuh_webapp_git_ref: f5c123327be558df2a599358bda8b800bd834d9c
 tanuh_webapp_avni_proxy_target: https://vapt.avniproject.org
 tanuh_webapp_server_name: tanuh.vapt.avniproject.org
