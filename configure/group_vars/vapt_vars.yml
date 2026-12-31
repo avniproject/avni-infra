@@ -113,7 +113,7 @@ avni_endpoint_end_of_life_1: "2024-09-27"
 avni_server_legacy_longitudinal_export_limit: "30000"
 avni_show_templates: "true"   # as production
 avni_default_org_user_db_password: "{{ vapt_default_org_user_db_password }}"
-avni_server_model_key_encryption_key: ""
+avni_server_model_key_encryption_key: "{{ vapt_model_key_encryption_key }}"
 avni_server_storage_credentials_key: ""
 
 # --- Reporting ------------------------------------------------------------------

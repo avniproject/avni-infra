@@ -13,6 +13,7 @@ key and Superset's secret key must stay stable for the data encrypted with them.
 
 OUTPUT IS SECRET. The caller writes it to a file created under umask 077.
 """
+import base64
 import json
 import os
 import secrets
@@ -33,6 +34,9 @@ GENERATED = {
     # password when it creates the organisation, and Metabase's per-organisation connections log in
     # with it.
     "default-org-user-db-password": lambda: secrets.token_hex(24),
+    # avni-server's OPENCHS_MODEL_KEY_ENCRYPTION_KEY: 32 random bytes, base64, as production's. It
+    # encrypts the saved keys of downloadable AI models, so a changed key makes them unreadable.
+    "model-key-encryption-key": lambda: base64.b64encode(secrets.token_bytes(32)).decode(),
 }
 
 
